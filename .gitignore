@@ -1,0 +1,14 @@
+# 依赖
+node_modules/
+
+# 构建产物（由 npm run build 生成）
+dist/
+
+# 用户本地设置与缓存（安装时保留，不入库）
+settings.json
+cache.json
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+*.log

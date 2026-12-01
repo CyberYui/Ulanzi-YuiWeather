@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,minimal-ui,viewport-fit=cover" />
+  <title>天气设置</title>
+  <style>
+    /* 与键面同一套深色主题（键面底 #14161a / 琥珀 #e0a458） */
+    :root {
+      --bg: #14161a; --card: #1c1f24; --card2: #23272e;
+      --line: #2e333b; --ink: #f2f3f5; --muted: #9aa0a8; --amber: #e0a458;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+      font-family: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 13px;
+    }
+    .hidden { display: none; }
+    .uspi-wrapper { padding: 12px 14px 18px; max-width: 460px; }
+    .uspi-item { margin-bottom: 13px; }
+    .uspi-item-label { font-size: 11px; color: var(--muted); margin-bottom: 5px; letter-spacing: .2px; }
+    .uspi-item-value { font-size: 13px; color: var(--ink); }
+    input[type=text], select {
+      width: 100%; box-sizing: border-box; padding: 6px 8px; font-size: 13px;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--card2); color: var(--ink);
+    }
+    input[type=text]:focus, select:focus { outline: none; border-color: var(--amber); }
+    .cities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .cities button {
+      font-size: 12px; padding: 4px 10px; border-radius: 12px; width: auto; height: auto;
+      border: 1px solid var(--line); background: var(--card2); color: var(--ink); cursor: pointer;
+    }
+    .cities button:hover { border-color: var(--amber); color: var(--amber); }
+    .cities button:active { background: var(--card); }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+    .detail { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 11px; }
+    .detail h3 {
+      font-size: 11px; color: var(--muted); margin: 0 0 9px; font-weight: 600;
+      letter-spacing: .3px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; }
+    .cell { background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; }
+    .cell .k { font-size: 10px; color: var(--muted); }
+    .cell .v { font-size: 13px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .cell.wide { grid-column: 1 / -1; }
+    .v.muted { font-weight: 400; color: var(--muted); font-size: 12px; }
+    .v.warn { color: var(--amber); }
+    .foot { font-size: 11px; color: var(--muted); margin-top: 9px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="uspi-wrapper hidden">
+    <form id="property-inspector" onsubmit="return false">
+
+      <div class="uspi-item">
+        <div class="uspi-item-label" id="lb-city">显示城市</div>
+        <div class="uspi-item-value">
+          <input type="text" id="city" name="city" value="" list="city-list" autocomplete="off">
+          <datalist id="city-list"></datalist>
+          <div class="uspi-item-label" id="lb-quick" style="margin-top:9px">常用城市</div>
+          <div class="cities" id="cities"></div>
+          <div class="uspi-item-label" id="lb-intl" style="margin-top:9px">国外城市</div>
+          <div class="cities" id="cities-intl"></div>
+          <div class="hint" id="hint-city">输入城市名（中文或英文），留空则使用默认城市。</div>
+        </div>
+      </div>
+
+      <div class="uspi-item">
+        <div class="uspi-item-label" id="lb-unit">温度单位</div>
+        <div class="uspi-item-value">
+          <select id="unit" name="unit">
+            <option value="c">摄氏度 °C</option>
+            <option value="f">华氏度 °F</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="uspi-item">
+        <div class="uspi-item-label" id="lb-showcity">在键面显示城市名</div>
+        <div class="uspi-item-value">
+          <select id="showCity" name="showCity">
+            <option value="1">显示（天气 · 城市）</option>
+            <option value="0">隐藏（只显示天气）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="uspi-item">
+        <div class="uspi-item-label" id="lb-refresh">自动刷新间隔</div>
+        <div class="uspi-item-value">
+          <select id="refreshMin" name="refreshMin">
+            <option value="5">5 分钟</option>
+            <option value="10">10 分钟</option>
+            <option value="15">15 分钟</option>
+            <option value="30">30 分钟</option>
+            <option value="60">60 分钟</option>
+          </select>
+          <div class="hint" id="hint-refresh">数据来自 Open-Meteo，免费、无需 API key。</div>
+        </div>
+      </div>
+
+      <div class="detail">
+        <h3 id="lb-detail">当前天气详情</h3>
+        <div class="grid" id="detail-grid"></div>
+        <div class="foot" id="detail-foot"></div>
+      </div>
+
+    </form>
+  </div>
+
+  <script src="../../libs/js/constants.js"></script>
+  <script src="../../libs/js/eventEmitter.js"></script>
+  <script src="../../libs/js/timers.js"></script>
+  <script src="../../libs/js/utils.js"></script>
+  <script src="../../libs/js/ulanziApi.js"></script>
+  <script src="./inspector.js"></script>
+</body>
+</html>

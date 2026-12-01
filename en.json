@@ -1,0 +1,10 @@
+{
+  "Name": "Windows Weather",
+  "Description": "Keyless local weather; cached value when offline",
+  "Actions": [
+    {
+      "Name": "Weather",
+      "Tooltip": "Live weather, press to refresh"
+    }
+  ]
+}

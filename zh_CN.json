@@ -1,0 +1,10 @@
+{
+  "Name": "Windows 天气",
+  "Description": "免 API key 的本地天气，断网显示上次结果",
+  "Actions": [
+    {
+      "Name": "天气",
+      "Tooltip": "显示实时天气，按键刷新"
+    }
+  ]
+}

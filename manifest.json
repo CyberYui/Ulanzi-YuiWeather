@@ -1,0 +1,44 @@
+{
+  "Actions": [
+    {
+      "Name": "Weather",
+      "Icon": "assets/icons/actionIcon.png",
+      "state": 0,
+      "States": [
+        {
+          "Name": "Weather",
+          "Image": "assets/icons/actionIcon.png"
+        }
+      ],
+      "Tooltip": "本地天气（免 API key）",
+      "UUID": "com.ulanzi.ulanzistudio.weather.key",
+      "SupportedInMultiActions": false,
+      "PropertyInspectorPath": "property-inspector/weather/inspector.html"
+    }
+  ],
+  "Author": "Hirasawa_Yui",
+  "Name": "Yui Weather",
+  "Description": "免 API key 的本地天气（Open-Meteo + 349 城市离线表 + 离线缓存）",
+  "Icon": "assets/icons/pluginIcon.png",
+  "Version": "0.2.0",
+  "Category": "Weather",
+  "CategoryIcon": "assets/icons/categoryIcon.png",
+  "CodePath": "dist/app.js",
+  "Type": "JavaScript",
+  "SupportedInMultiActions": false,
+  "PrivateAPI": true,
+  "UUID": "com.ulanzi.ulanzistudio.weather",
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "10.11"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinVersion": "2.1.4"
+  }
+}
