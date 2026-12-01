@@ -9,6 +9,8 @@ on:
       - "*.ulanziPlugin/manifest.json"
       - "*.ulanziPlugin/src/**"
       - "*.ulanziPlugin/package.json"
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       version:
