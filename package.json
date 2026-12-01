@@ -6,7 +6,7 @@
   "description": "Yui Weather - Ulanzi Deck key-face weather plugin (Open-Meteo, offline city table)",
   "scripts": {
     "build": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/build.mjs",
-    "install": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/install.mjs",
+    "install:studio": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/install.mjs",
     "install:sim": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/install.mjs --sim",
     "package": "node scripts/package.mjs"
   },

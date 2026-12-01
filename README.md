@@ -44,7 +44,7 @@ Ulanzi Deck 天气插件 —— 免 API key，内置 **349 个城市**离线表�
 ```bash
 npm install          # 安装 esbuild / ws
 npm run build        # 打包 src/main.js -> 插件文件夹/dist/app.js
-npm run install      # 装到本机 Ulanzi Studio
+npm run install:studio  # 装到本机 Ulanzi Studio
 npm run install:sim  # 装到官方 SDK 模拟器（需自备，见下）
 npm run package      # 打 dist/com.ulanzi.ulanzistudio.weather.ulanziPlugin.zip
 ```
