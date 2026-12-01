@@ -1,395 +1,76 @@
 // 天气插件 · 设置页（Property Inspector）
 // 职责：① 让用户改「显示城市」等少量配置  ② 展示主服务推来的天气详情
+// 城市选择是自绘 combobox：真输入框（name="city"，SDK 的 getFormValue 照常取值）+ 浮层结果列表。
 let ACTION_SETTING = {}
 let form = ''
+let CITY = []
 
-// 用户常用城市（一键选择）
+// 用户常用城市（一行 chips，可点击）
 const QUICK = ['西宁', '海东', '许昌', '北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '西安', '重庆', '南京']
-// 国外/港澳台城市（一键选择）
-const INTL = ['东京', '伦敦', '纽约', '巴黎', '首尔', '新加坡', '曼谷', '悉尼', '洛杉矶', '温哥华', '香港', '澳门', '台北']
-// 全部离线支持的城市（输入框下拉候选，与 src/cities.mjs 一致）
-const ALL = [  "三亚",
-  "上海",
-  "东京",
-  "东莞",
-  "中卫",
-  "中山",
-  "临汾",
-  "临沂",
-  "丹东",
-  "丽江",
-  "义乌",
-  "乌鲁木齐",
-  "乐清",
-  "乐陵",
-  "九江",
-  "乳山",
-  "京都",
-  "亳州",
-  "伊宁",
-  "伊斯坦布尔",
-  "伦敦",
-  "余姚",
-  "佛山",
-  "佳木斯",
-  "保定",
-  "信宜",
-  "信阳",
-  "儋州",
-  "克拉玛依",
-  "六安",
-  "六盘水",
-  "兰州",
-  "兴宁",
-  "内罗毕",
-  "凭祥",
-  "利雅得",
-  "利马",
-  "加尔各答",
-  "包头",
-  "化州",
-  "北京",
-  "北流",
-  "北海",
-  "华沙",
-  "华盛顿",
-  "南丹",
-  "南京",
-  "南宁",
-  "南安",
-  "南昌",
-  "南通",
-  "南阳",
-  "博罗",
-  "卡萨布兰卡",
-  "即墨",
-  "厦门",
-  "台北",
-  "台山",
-  "台州",
-  "合肥",
-  "吉林",
-  "吉隆坡",
-  "名古屋",
-  "吐鲁番",
-  "吴川",
-  "吴忠",
-  "呼和浩特",
-  "和田",
-  "咸阳",
-  "哈密",
-  "哈尔滨",
-  "哥本哈根",
-  "唐山",
-  "商洛",
-  "喀什",
-  "嘉兴",
-  "四会",
-  "四平",
-  "固原",
-  "圣保罗",
-  "圣地亚哥",
-  "圣彼得堡",
-  "基辅",
-  "塔城",
-  "增城",
-  "墨尔本",
-  "墨西哥城",
-  "多伦多",
-  "多哈",
-  "大同",
-  "大庆",
-  "大新",
-  "大理",
-  "大连",
-  "大阪",
-  "天水",
-  "天津",
-  "天等",
-  "太仓",
-  "太原",
-  "奥克兰",
-  "奥斯陆",
-  "威海",
-  "孟买",
-  "宁明",
-  "宁波",
-  "安庆",
-  "安康",
-  "安阳",
-  "安顺",
-  "定西",
-  "宜宾",
-  "宜州",
-  "宜昌",
-  "宝鸡",
-  "宣城",
-  "宿州",
-  "宿迁",
-  "寿光",
-  "山南",
-  "岳阳",
-  "巴塞罗那",
-  "巴黎",
-  "布宜诺斯艾利斯",
-  "布拉格",
-  "布达佩斯",
-  "布里斯班",
-  "布鲁塞尔",
-  "常州",
-  "常德",
-  "常熟",
-  "平凉",
-  "平度",
-  "平果",
-  "平潭",
-  "广州",
-  "廉江",
-  "廊坊",
-  "延安",
-  "延边",
-  "开封",
-  "开平",
-  "开罗",
-  "张家口",
-  "张家港",
-  "张掖",
-  "徐州",
-  "德保",
-  "悉尼",
-  "惠东",
-  "惠州",
-  "惠灵顿",
-  "慈溪",
-  "慕尼黑",
-  "成都",
-  "扬州",
-  "扶绥",
-  "承德",
-  "抚顺",
-  "拉各斯",
-  "拉萨",
-  "招远",
-  "文登",
-  "斯德哥尔摩",
-  "新乡",
-  "新加坡",
-  "新德里",
-  "新泰",
-  "无锡",
-  "日内瓦",
-  "日喀则",
-  "旧金山",
-  "昆山",
-  "昆明",
-  "昌都",
-  "晋城",
-  "晋江",
-  "普宁",
-  "景德镇",
-  "曲阜",
-  "曲靖",
-  "曼彻斯特",
-  "曼谷",
-  "朝阳",
-  "本溪",
-  "札幌",
-  "杭州",
-  "松原",
-  "林芝",
-  "果洛",
-  "枣庄",
-  "柏林",
-  "柳州",
-  "株洲",
-  "桂平",
-  "桂林",
-  "榆林",
-  "武威",
-  "武汉",
-  "毕节",
-  "汉中",
-  "汉堡",
-  "汕头",
-  "江阴",
-  "池州",
-  "沈阳",
-  "沧州",
-  "河内",
-  "泉州",
-  "法兰克福",
-  "波哥大",
-  "波士顿",
-  "泰安",
-  "泰州",
-  "洛杉矶",
-  "洛阳",
-  "济南",
-  "济宁",
-  "海东",
-  "海北",
-  "海口",
-  "海西",
-  "海阳",
-  "淄博",
-  "淮南",
-  "淮安",
-  "深圳",
-  "温哥华",
-  "温州",
-  "湘潭",
-  "湛江",
-  "滁州",
-  "滕州",
-  "漳州",
-  "潍坊",
-  "澳门",
-  "灵山",
-  "烟台",
-  "牡丹江",
-  "玉树",
-  "珀斯",
-  "珠海",
-  "班加罗尔",
-  "瑞安",
-  "番禺",
-  "盐城",
-  "盘锦",
-  "石嘴山",
-  "石家庄",
-  "石狮",
-  "福冈",
-  "福州",
-  "福清",
-  "科隆",
-  "秦皇岛",
-  "米兰",
-  "约翰内斯堡",
-  "纽约",
-  "绍兴",
-  "维也纳",
-  "绵阳",
-  "罗马",
-  "肥城",
-  "胡志明市",
-  "胶州",
-  "芜湖",
-  "芝加哥",
-  "花都",
-  "苏州",
-  "苏黎世",
-  "英德",
-  "荆州",
-  "荣成",
-  "莆田",
-  "莫斯科",
-  "莱州",
-  "莱西",
-  "莱阳",
-  "营口",
-  "葫芦岛",
-  "蚌埠",
-  "衡水",
-  "衡阳",
-  "襄阳",
-  "西宁",
-  "西安",
-  "西雅图",
-  "许昌",
-  "诸城",
-  "诸暨",
-  "贵阳",
-  "赣州",
-  "赫尔辛基",
-  "辽阳",
-  "运城",
-  "连云港",
-  "连州",
-  "迪拜",
-  "通化",
-  "遵义",
-  "邢台",
-  "那曲",
-  "邯郸",
-  "邹城",
-  "郑州",
-  "都安",
-  "都柏林",
-  "酒泉",
-  "里斯本",
-  "里约热内卢",
-  "重庆",
-  "金华",
-  "釜山",
-  "铁岭",
-  "铜川",
-  "银川",
-  "锦州",
-  "镇江",
-  "长春",
-  "长沙",
-  "长治",
-  "阜新",
-  "阜阳",
-  "阿克苏",
-  "阿勒泰",
-  "阿姆斯特丹",
-  "陆丰",
-  "雅典",
-  "雅加达",
-  "雷克雅未克",
-  "雷州",
-  "青岛",
-  "青州",
-  "靖西",
-  "鞍山",
-  "首尔",
-  "香港",
-  "马尼拉",
-  "马德里",
-  "马鞍山",
-  "高州",
-  "高要",
-  "黄南",
-  "黄山",
-  "齐齐哈尔",
-  "龙口",
-  "龙岩",
-  "龙州",
-  "龙海",
-];
 
 const L = (typeof Utils !== 'undefined' && Utils.getLanguage) ? Utils.getLanguage() : 'zh_CN'
-const EN = String(L).indexOf('zh') !== 0
+const LANG = normalizeLang(L)
+const EN = LANG === 'en'
 const S = EN ? {
-  city: 'City', unit: 'Unit', showCity: 'Show city on key', refresh: 'Refresh interval',
-  quick: 'Frequent', intl: 'International', detail: 'Current weather', cond: 'Condition', temp: 'Temp', feels: 'Feels like',
-  hi: 'High', lo: 'Low', hum: 'Humidity', place: 'Place', src: 'Source',
+  city: 'City', unit: 'Unit', showCity: 'Show city on key', bg: 'Key background', refresh: 'Refresh interval',
+  quick: 'Frequent', detail: 'Current weather', cond: 'Condition', temp: 'Temp', feels: 'Feels like',
+  hi: 'High', lo: 'Low', hum: 'Humidity', place: 'Place', src: 'Source', wind: 'Wind', precip: 'Precip',
   updated: 'Updated', offline: 'offline cache', live: 'Open-Meteo',
-  hintCity: 'Type a city name (Chinese or English); leave empty to use the default.',
-  hintRefresh: 'Data from Open-Meteo - free, no API key.'
+  hintCity: 'Type a city name (Chinese, English or pinyin); leave empty to use the default.',
+  hintRefresh: 'Data from Open-Meteo - free, no API key.',
+  grpFrequent: 'FREQUENT', grpAll: 'ALL CITIES',
+  empty: 'No match. Use a custom name and press Enter to look it up online.',
+  emptyBtn: 'Use custom name',
+  saved: 'Saved',
+  bgAuto: 'Auto (follows weather)', bgPlain: 'Flat (no decoration)', bgOff: 'Off (solid #14161a)'
 } : {
-  city: '显示城市', unit: '温度单位', showCity: '在键面显示城市名', refresh: '自动刷新间隔',
-  quick: '常用城市', intl: '国外城市', detail: '当前天气详情', cond: '天气', temp: '温度', feels: '体感',
-  hi: '最高', lo: '最低', hum: '湿度', place: '城市', src: '数据来源',
+  city: '显示城市', unit: '温度单位', showCity: '在键面显示城市名', bg: '键面背景', refresh: '自动刷新间隔',
+  quick: '常用城市', detail: '当前天气详情', cond: '天气', temp: '温度', feels: '体感',
+  hi: '最高', lo: '最低', hum: '湿度', place: '城市', src: '数据来源', wind: '风速', precip: '降水',
   updated: '更新时间', offline: '离线缓存', live: 'Open-Meteo',
-  hintCity: '输入城市名（中文或英文），留空则使用默认城市。离线内置 ' + ALL.length + ' 个城市，输入时有下拉候选。',
-  hintRefresh: '数据来自 Open-Meteo，免费、无需 API key。'
+  hintCity: '输入城市名（中文 / 英文 / 拼音），留空则使用默认城市。',
+  hintRefresh: '数据来自 Open-Meteo，免费、无需 API key。',
+  grpFrequent: '常用', grpAll: '全部城市',
+  empty: '没有匹配项。输入自定义名称并回车，可联网查询。',
+  emptyBtn: '使用自定义名称',
+  saved: '已保存',
+  bgAuto: '自动（随天气变化）', bgPlain: '纯色（只留底色）', bgOff: '关闭（纯黑 #14161a）'
 }
 
 function t(id, txt) { const el = document.querySelector('#' + id); if (el) el.textContent = txt }
+
+// —— 语言归一（与主进程 src/i18n.mjs 保持一致）——
+function normalizeLang(raw) {
+  const s = String(raw == null ? '' : raw).replace(/_/g, '-').trim().toLowerCase()
+  if (!s) return 'zh_CN'
+  if (s === 'zh' || s === 'zh-cn' || s === 'zh-hans' || s === 'zh-sg') return 'zh_CN'
+  if (s === 'zh-hk' || s === 'zh-tw' || s === 'zh-hant' || s === 'zh-mo') return 'zh_HK'
+  if (s.indexOf('zh') === 0) return 'zh_CN'
+  if (s === 'en' || s.indexOf('en') === 0) return 'en'
+  return s
+}
 
 function toUnit(c, unit) {
   if (c === null || c === undefined || isNaN(c)) return '--'
   return Math.round(unit === 'f' ? c * 9 / 5 + 32 : c) + (unit === 'f' ? '°F' : '°C')
 }
 
-function hhmm(iso) {
+// 时间本地化：跟随语言 + 接口返回的 timezone
+function hhmm(iso, tz) {
   try {
     const d = new Date(iso)
     if (isNaN(d.getTime())) return '--'
-    return d.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' })
+    const locale = LANG === 'en' ? 'en-US' : (LANG === 'zh_HK' ? 'zh-HK' : 'zh-CN')
+    return d.toLocaleTimeString(locale, {
+      hour12: false, hour: '2-digit', minute: '2-digit', timeZone: tz || (LANG === 'en' ? 'UTC' : 'Asia/Shanghai')
+    })
   } catch (e) { return '--' }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]))
 }
 
 function cell(k, v, wide, muted) {
@@ -408,6 +89,7 @@ function renderDetail(payload) {
   }
   const w = payload.weather
   const cfg = payload.cfg || {}
+  const tz = payload.tz || w.tz
   const unit = cfg.unit === 'f' ? 'f' : 'c'
   const rows = [
     cell(S.cond, w.cond || '--', true),
@@ -416,9 +98,11 @@ function renderDetail(payload) {
     cell(S.hi, toUnit(w.hi, unit), false),
     cell(S.lo, toUnit(w.lo, unit), false),
     cell(S.hum, (w.hum === null || w.hum === undefined) ? '--' : w.hum + '%', false),
+    cell(S.wind, (w.wind === null || w.wind === undefined) ? '--' : Math.round(w.wind) + ' km/h', false),
+    cell(S.precip, (w.precip === null || w.precip === undefined) ? '--' : String(Math.round(w.precip)) + ' mm', false),
     cell(S.place, w.city || '--', false),
-    cell(S.src, w.offline ? S.offline : S.live, false) .replace('class="v"', 'class="v' + (w.offline ? ' warn' : '') + '"'),
-    cell(S.updated, hhmm(w.at) + (w.offline ? ' · ' + S.offline : ''), true, true)
+    cell(S.src, w.offline ? S.offline : S.live, false).replace('class="v"', 'class="v' + (w.offline ? ' warn' : '') + '"'),
+    cell(S.updated, hhmm(w.at, tz) + (w.offline ? ' · ' + S.offline : ''), true, true)
   ]
   grid.innerHTML = rows.join('')
   foot.textContent = ''
@@ -429,9 +113,30 @@ function applyParam(p) {
   // 下拉框的 value 是字符串，布尔/数字要归一，否则 select 会显示空白
   if ('showCity' in q) q.showCity = (q.showCity === true || q.showCity === 1 || q.showCity === '1') ? '1' : '0'
   if (q.refreshMin !== undefined && q.refreshMin !== null) q.refreshMin = String(q.refreshMin)
+  if (q.bgMode !== undefined && q.bgMode !== null && !['auto', 'plain', 'off'].includes(String(q.bgMode))) delete q.bgMode
   ACTION_SETTING = q
   Utils.setFormValue(ACTION_SETTING, form)
-  if (ACTION_SETTING.weather) renderDetail({ weather: ACTION_SETTING.weather, cfg: ACTION_SETTING.cfg })
+  const bg = document.querySelector('#bgMode')
+  if (bg && ACTION_SETTING.bgMode) bg.value = ACTION_SETTING.bgMode
+  if (ACTION_SETTING.weather) renderDetail({ weather: ACTION_SETTING.weather, cfg: ACTION_SETTING.cfg, tz: ACTION_SETTING.tz })
+  // 让 combobox 的输入框显示保存下来的城市（按当前语言显示，找不到则原样）
+  const ci = document.querySelector('#city')
+  if (ci && ACTION_SETTING.city) {
+    let label = ACTION_SETTING.city
+    const rec = (CITY || []).find((c) => c && c.n === ACTION_SETTING.city)
+    if (rec) label = EN ? ((rec.al && rec.al[0]) || rec.n) : rec.n
+    ci.value = label
+  }
+}
+
+let savedTimer = null
+function flashSaved() {
+  const el = document.querySelector('#saved-tip')
+  if (!el) return
+  el.textContent = S.saved
+  el.classList.add('show')
+  if (savedTimer) clearTimeout(savedTimer)
+  savedTimer = setTimeout(() => el.classList.remove('show'), 1400)
 }
 
 function send() {
@@ -440,6 +145,140 @@ function send() {
   if (!v.city) delete v.city
   ACTION_SETTING = v
   $UD.sendParamFromPlugin(ACTION_SETTING)
+  flashSaved()
+}
+
+// ---------------- 搜索式下拉 ----------------
+function pyFull(rec) { return String(rec.py || '').replace(/\s+/g, '') }
+function pyInitials(rec) { return String(rec.py || '').split(/\s+/).filter(Boolean).map((s) => s[0]).join('') }
+
+function score(rec, q) {
+  const n = rec.n || ''
+  const als = (rec.al || []).map((s) => String(s).toLowerCase())
+  if (n === q) return 100
+  if (n.indexOf(q) === 0) return 90
+  for (const a of als) if (a.indexOf(q) === 0) return 80
+  const pf = pyFull(rec)
+  if (pf.indexOf(q) === 0) return 70
+  const ini = pyInitials(rec)
+  if (ini === q) return 65
+  if (n.indexOf(q) >= 0) return 50
+  if (pf.indexOf(q) >= 0) return 40
+  if (ini.indexOf(q) >= 0) return 30
+  for (const a of als) if (a.indexOf(q) >= 0) return 20
+  return -1
+}
+
+function search(q) {
+  const query = String(q || '').trim().toLowerCase()
+  if (!query) return []
+  const hits = []
+  for (const rec of CITY) {
+    const s = score(rec, query)
+    if (s >= 0) hits.push([s, rec])
+  }
+  hits.sort((a, b) => (b[0] - a[0]) || pyFull(a[1]).localeCompare(pyFull(b[1])))
+  return hits.map((h) => h[1])
+}
+
+function mark(text, q) {
+  const i = String(text).toLowerCase().indexOf(String(q).toLowerCase())
+  if (i < 0 || !q) return esc(text)
+  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length))
+}
+
+let panelOpen = false
+let activeIdx = -1
+let lastHits = []
+
+function panelEl() { return document.querySelector('#combo-panel') }
+function inputEl() { return document.querySelector('#city') }
+
+function renderPanel() {
+  const panel = panelEl()
+  if (!panel) return
+  const q = inputEl().value.trim()
+  const hits = search(q)
+  lastHits = hits
+  activeIdx = hits.length ? 0 : -1
+  if (!panelOpen) { panel.hidden = true; inputEl().setAttribute('aria-expanded', 'false'); return }
+  if (!hits.length) {
+    panel.innerHTML = '<div class="empty">' + esc(S.empty) + '<button type="button" id="use-custom">' + esc(S.emptyBtn) + '</button></div>'
+    panel.hidden = false
+    inputEl().setAttribute('aria-expanded', 'true')
+    const b = panel.querySelector('#use-custom')
+    if (b) b.addEventListener('click', () => { commit(inputEl().value.trim()) })
+    return
+  }
+  const frag = document.createDocumentFragment()
+  const show = hits.slice(0, 50)
+  const qset = new Set(QUICK.filter((n) => hits.some((h) => h.n === n)))
+  if (qset.size) {
+    const g = document.createElement('div'); g.className = 'grp'; g.textContent = S.grpFrequent; frag.appendChild(g)
+    for (const rec of show.filter((r) => qset.has(r.n))) frag.appendChild(optEl(rec, q))
+  }
+  const g2 = document.createElement('div'); g2.className = 'grp'; g2.textContent = S.grpAll; frag.appendChild(g2)
+  const rest = show.filter((r) => !qset.has(r.n))
+  const slice = rest.slice(0, 49)
+  for (const rec of slice) frag.appendChild(optEl(rec, q))
+  if (rest.length > slice.length) {
+    const more = document.createElement('div'); more.className = 'empty'
+    more.textContent = '… +' + (rest.length - slice.length)
+    frag.appendChild(more)
+  }
+  panel.innerHTML = ''
+  panel.appendChild(frag)
+  panel.hidden = false
+  inputEl().setAttribute('aria-expanded', 'true')
+  panel.querySelectorAll('.opt').forEach((el, i) => {
+    el.addEventListener('mousedown', (ev) => { ev.preventDefault(); commit(el.dataset.name) })
+  })
+}
+
+function optEl(rec, q) {
+  const d = document.createElement('div')
+  d.className = 'opt'
+  d.dataset.name = rec.n
+  const al = (rec.al && rec.al.length) ? rec.al[0] : ''
+  d.innerHTML = '<span>' + mark(rec.n, q) + '</span><span class="al">' + esc(al + (rec.a ? ' · ' + rec.a : '')) + '</span>'
+  return d
+}
+
+function openPanel() { if (!panelOpen) { panelOpen = true; renderPanel() } }
+function closePanel() { panelOpen = false; renderPanel(); inputEl().setAttribute('aria-expanded', 'false') }
+
+function moveActive(d) {
+  if (!lastHits.length) return
+  activeIdx = (activeIdx + d + lastHits.length) % lastHits.length
+  const panel = panelEl()
+  panel.querySelectorAll('.opt').forEach((el, i) => el.classList.toggle('on', i === activeIdx))
+  const on = panel.querySelector('.opt.on')
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' })
+}
+
+function commit(name) {
+  if (!name) return
+  inputEl().value = name
+  closePanel()
+  send()
+}
+
+function buildCombo() {
+  const input = inputEl()
+  if (!input) return
+  input.addEventListener('focus', () => { openPanel() })
+  input.addEventListener('input', () => { panelOpen = true; renderPanel() })
+  input.addEventListener('click', () => { openPanel() })
+  input.addEventListener('blur', () => setTimeout(closePanel, 120))
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!panelOpen) openPanel(); else moveActive(1) }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); moveActive(-1) }
+    else if (ev.key === 'Enter') {
+      ev.preventDefault()
+      if (panelOpen && activeIdx >= 0 && lastHits[activeIdx]) commit(lastHits[activeIdx].n)
+      else commit(input.value.trim())
+    } else if (ev.key === 'Escape') { closePanel() }
+  })
 }
 
 function buildButtons(boxId, names) {
@@ -449,10 +288,7 @@ function buildButtons(boxId, names) {
     const b = document.createElement('button')
     b.type = 'button'
     b.textContent = name
-    b.addEventListener('click', () => {
-      document.querySelector('#city').value = name
-      send()
-    })
+    b.addEventListener('click', () => commit(name))
     box.appendChild(b)
   })
 }
@@ -461,26 +297,22 @@ $UD.connect()
 
 $UD.onConnected(() => {
   form = document.querySelector('#property-inspector')
+  CITY = (typeof window !== 'undefined' && Array.isArray(window.CITY_INDEX)) ? window.CITY_INDEX.slice() : []
   document.querySelector('.uspi-wrapper').classList.remove('hidden')
   t('lb-city', S.city); t('lb-unit', S.unit); t('lb-showcity', S.showCity)
-  t('lb-refresh', S.refresh); t('lb-detail', S.detail)
-  t('lb-quick', S.quick); t('lb-intl', S.intl)
+  t('lb-bg', S.bg); t('lb-refresh', S.refresh); t('lb-detail', S.detail)
+  t('lb-quick', S.quick)
   t('hint-city', S.hintCity); t('hint-refresh', S.hintRefresh)
 
-  buildButtons('cities', QUICK)
-  buildButtons('cities-intl', INTL)
-
-  // 输入框下拉候选（离线全量城市）
-  const dl = document.querySelector('#city-list')
-  if (dl) {
-    const frag = document.createDocumentFragment()
-    ALL.forEach((name) => {
-      const o = document.createElement('option')
-      o.value = name
-      frag.appendChild(o)
-    })
-    dl.appendChild(frag)
+  const bg = document.querySelector('#bgMode')
+  if (bg) {
+    bg.options[0].textContent = S.bgAuto
+    bg.options[1].textContent = S.bgPlain
+    bg.options[2].textContent = S.bgOff
   }
+
+  buildButtons('cities', QUICK)
+  buildCombo()
 
   // 下拉：立即生效
   form.addEventListener('input', Utils.debounce((ev) => {
@@ -489,8 +321,8 @@ $UD.onConnected(() => {
   }, 120))
 
   // 文本框：失焦/回车才提交，避免每个字母都打一次网络
-  const cityEl = document.querySelector('#city')
-  cityEl.addEventListener('change', send)
+  const cityEl = inputEl()
+  cityEl.addEventListener('change', () => { if (!panelOpen) send() })
 
   // 主动拉一次已保存的配置
   $UD.getSettings()

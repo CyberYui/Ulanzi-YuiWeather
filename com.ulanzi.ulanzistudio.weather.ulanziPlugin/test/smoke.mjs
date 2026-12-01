@@ -1,0 +1,115 @@
+// 渲染层 + 城市表 + i18n 冒烟测试（不连网）
+// 运行：node test/smoke.mjs
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { svgPng, svgText } from "../src/render.mjs";
+import { normalizeLang, strings, condText, cityName, fmtTime } from "../src/i18n.mjs";
+import { lookupCity, listCities, cityCount } from "../src/cities.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const decode = (s) => Buffer.from(String(s).split(",").pop(), "base64").toString("utf8");
+const toUnitNum = (c, u) => (c === null || c === undefined) ? null : (u === "f" ? Math.round(c * 9 / 5 + 32) : Math.round(c));
+let pass = 0, fail = 0;
+function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.log("FAIL: " + msg); } }
+
+const XN = lookupCity("西宁");
+const W = { temp: 6, feels: 3, hum: 41, code: 2, cond: condText(2, "zh_CN"), hi: 10, lo: -3,
+            city: cityName(XN, "zh_CN"), isDay: true, tz: "Asia/Shanghai", at: "2026-12-01T11:43:27.481Z", offline: false };
+const cfg = { unit: "c", showCity: true, bgMode: "auto" };
+
+// 1. SVG 基本结构（svgPng/svgText 返回 base64 data URI）
+for (const code of [0, 1, 2, 3, 45, 51, 61, 71, 95, 999]) {
+  const raw = svgPng(Object.assign({}, W, { code }), cfg, "zh_CN");
+  ok(raw.startsWith("data:image/svg+xml;base64,"), "data uri for code " + code);
+  const s = decode(raw);
+  ok(s.startsWith("<svg") && s.includes('width="256"') && s.includes('height="256"') && s.trim().endsWith("</svg>"),
+     "svg well-formed for code " + code);
+  ok(s.includes("<linearGradient"), "auto bg uses gradient for code " + code);
+}
+
+// 2. bgMode
+const off = decode(svgPng(W, { unit: "c", showCity: true, bgMode: "off" }, "zh_CN"));
+ok(!off.includes("<linearGradient"), "bgMode=off has no gradient");
+ok(off.includes("#14161a"), "bgMode=off uses flat #14161a");
+const plain = decode(svgPng(W, { unit: "c", showCity: true, bgMode: "plain" }, "zh_CN"));
+ok(plain.includes("<linearGradient"), "bgMode=plain uses gradient");
+
+// 3. 三语
+ok(condText(0, "zh_CN") === "晴" && condText(0, "en") === "Clear" && condText(0, "zh_HK") === "晴", "condText trilingual");
+ok(strings("en").nodata === "NO DATA" && strings("zh_HK").nodata === "無資料", "strings fallback table");
+const enSvg = decode(svgPng(Object.assign({}, W, { city: cityName(XN, "en"), cond: condText(2, "en") }), cfg, "en"));
+ok(enSvg.includes("Xining"), "en key face shows English city name");
+ok(!enSvg.includes("多云"), "en key face has no Chinese condition");
+const hkSvg = decode(svgPng(Object.assign({}, W, { city: cityName(XN, "zh_HK") }), cfg, "zh_HK"));
+ok(hkSvg.includes("西宁"), "zh_HK key face city name");
+
+// 4. 单位与华氏
+ok(toUnitNum(0, "c") === 0 && toUnitNum(100, "c") === 100, "toUnit c");
+ok(toUnitNum(0, "f") === 32 && toUnitNum(100, "f") === 212, "toUnit f");
+ok(decode(svgPng(W, { unit: "f", showCity: true, bgMode: "auto" }, "zh_CN")).includes("43°"), "fahrenheit rendering");
+
+// 5. 无数据态
+const nd = decode(svgText("无数据", "zh_CN"));
+ok(nd.startsWith("<svg") && nd.trim().endsWith("</svg>"), "svgText well-formed");
+
+// 6. 语言归一
+ok(normalizeLang("zh-CN") === "zh_CN", "normalizeLang zh-CN");
+ok(normalizeLang("zh_CN") === "zh_CN", "normalizeLang zh_CN");
+ok(normalizeLang("zh-HK") === "zh_HK", "normalizeLang zh-HK");
+ok(normalizeLang("zh-TW") === "zh_HK", "normalizeLang zh-TW");
+ok(normalizeLang("en-US") === "en", "normalizeLang en-US");
+ok(normalizeLang("") === "zh_CN" && normalizeLang(undefined) === "zh_CN", "normalizeLang empty -> zh_CN");
+ok(normalizeLang("ja-JP") === "ja-jp", "normalizeLang unknown passthrough");
+
+// 7. 城市名与时间
+const hit = lookupCity("西宁");
+ok(hit && hit.name === "西宁" && hit.lat > 36 && hit.lat < 38, "lookupCity 西宁");
+ok(cityName(hit, "en") === "Xining", "cityName en");
+ok(cityName(hit, "zh_CN") === "西宁", "cityName zh_CN");
+ok(/^(\d{2}):(\d{2})$/.test(fmtTime(W.at, "Asia/Shanghai", "zh_CN")), "fmtTime hh:mm");
+ok(fmtTime("bad", null, "zh_CN") === "--", "fmtTime invalid");
+
+// 8. 城市表完整性
+ok(cityCount() === 352, "cityCount = 352, got " + cityCount());
+const all = listCities();
+ok(all.length === 352 && all.every((c) => typeof c.lat === "number" && typeof c.lon === "number"), "listCities has lat/lon");
+ok(all.every((c) => c.al.length && /^[A-Z]/.test(c.al[0])), "every city has a capitalized English alias");
+ok(all.every((c) => /^[a-z]+( [a-z]+)*$/.test(c.py) && c.py.length > 0), "every city has space-split pinyin");
+const CN_PROV = new Set(["北京","天津","上海","重庆","河北","山西","辽宁","吉林","黑龙江","江苏","浙江","安徽",
+  "福建","江西","山东","河南","湖北","湖南","广东","海南","四川","贵州","云南","陕西","甘肃","青海","台湾",
+  "内蒙古","广西","西藏","宁夏","新疆","香港","澳门"]);
+const normProv = (s) => String(s || "").replace(/(维吾尔自治区|壮族自治区|回族自治区|自治区|特别行政区|省|市)$/g, "");
+const cn = all.filter((c) => CN_PROV.has(normProv(c.a)));
+ok(cn.length > 250, "mostly Chinese cities, got " + cn.length);
+
+// 9. 中文/拼音/英文/首字母搜索
+for (const pair of [["西宁", "西宁"], ["xi ning", "西宁"], ["xining", "西宁"],
+                    ["重庆", "重庆"], ["chong qing", "重庆"],
+                    ["厦门", "厦门"], ["xia men", "厦门"],
+                    ["北京", "北京"], ["beijing", "北京"]]) {
+  const h = lookupCity(pair[0]);
+  ok(h && h.name === pair[1], "lookup " + pair[0] + " -> " + pair[1] + " (got " + (h && h.name) + ")");
+}
+const ini = (rec) => String(rec.py || "").split(/\s+/).filter(Boolean).map((x) => x[0]).join("");
+for (const pair of [["xn", "西宁"], ["cq", "重庆"], ["xm", "厦门"], ["bj", "北京"], ["heb", "哈尔滨"]]) {
+  const h = all.find((c) => ini(c) === pair[0]);
+  ok(h && h.n === pair[1], "initials " + pair[0] + " -> " + pair[1] + " (got " + (h && h.n) + ")");
+}
+ok(all.every((c) => { const s = new Set(c.al.map((x) => x.toLowerCase())); return s.size === c.al.length; }),
+   "no duplicate aliases differing only by case");
+
+// 10. 坐标合理性
+const bad = cn.filter((c) => !(c.lat >= 17 && c.lat <= 55 && c.lon >= 72 && c.lon <= 136));
+ok(bad.length === 0, "CN coords in range; offenders: " + bad.map((c) => c.n + "(" + c.lat + "," + c.lon + ")").join(" "));
+
+const outDir = path.join(HERE, "out");
+fs.mkdirSync(outDir, { recursive: true });
+[["zh_CN", "auto"], ["en", "auto"], ["zh_HK", "auto"], ["zh_CN", "off"], ["zh_CN", "plain"]].forEach(function (p) {
+  fs.writeFileSync(path.join(outDir, "preview-" + p[0] + "-" + p[1] + ".svg"),
+    decode(svgPng(W, { unit: "c", showCity: true, bgMode: p[1] }, p[0])));
+});
+fs.writeFileSync(path.join(outDir, "preview-nodata.svg"), decode(svgText("无数据", "zh_CN")));
+
+console.log("pass " + pass + " / fail " + fail);
+process.exit(fail ? 1 : 0);

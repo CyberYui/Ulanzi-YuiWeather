@@ -7,11 +7,12 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import https from "node:https";
+import { normalizeLang, strings, condText, cityName } from "./i18n.mjs";
 
 const UUID = "com.ulanzi.ulanzistudio.weather";
 const WS_IP = process.argv[2] || "127.0.0.1";
 const WS_PORT = process.argv[3] || "3906";
-const LANG = process.argv[4] || "zh_CN";
+const LANG = normalizeLang(process.argv[4]);
 const WS_URL = "ws://" + WS_IP + ":" + WS_PORT;
 
 // 插件根目录：从脚本路径里找以 ulanziPlugin 结尾的那一段
@@ -26,26 +27,8 @@ const ROOT = pluginRoot(process.argv[1] || "");
 const CACHE_FILE = path.join(ROOT, "cache.json");
 const SETTINGS_FILE = path.join(ROOT, "settings.json");
 
-const DEFAULTS = { city: "北京", refreshMin: 15, unit: "c", showCity: true };
-const T = {
-  "zh_CN": { offline: "离线", nodata: "无数据", updated: "更新", feels: "体感" },
-  "en": { offline: "OFFLINE", nodata: "NO DATA", updated: "UPD", feels: "FEELS" }
-};
-const STR = T[LANG] || T.zh_CN;
-
-// WMO 天气码 -> 短语
-const WMO = {
-  0: "晴", 1: "晴间多云", 2: "多云", 3: "阴",
-  45: "雾", 48: "雾凇",
-  51: "毛毛雨", 53: "毛毛雨", 55: "毛毛雨",
-  56: "冻毛毛雨", 57: "冻毛毛雨",
-  61: "小雨", 63: "中雨", 65: "大雨",
-  66: "冻雨", 67: "冻雨",
-  71: "小雪", 73: "中雪", 75: "大雪", 77: "雪粒",
-  80: "阵雨", 81: "强阵雨", 82: "暴雨",
-  85: "阵雪", 86: "阵雪",
-  95: "雷阵雨", 96: "雷阵雨伴冰雹", 99: "雷阵雨伴冰雹"
-};
+const DEFAULTS = { city: "北京", refreshMin: 15, unit: "c", showCity: true, bgMode: "auto" };
+const STR = strings(LANG);
 
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
@@ -110,7 +93,7 @@ function getJSON(url) {
 // 表里没有的城市才回退到 geocoding（失败则由上层回退缓存）。
 async function locate(city) {
   const hit = lookupCity(city);
-  if (hit) return { lat: hit.lat, lon: hit.lon, name: hit.name };
+  if (hit) return { lat: hit.lat, lon: hit.lon, name: hit.n, admin: hit.a };
   try {
     const u = "https://geocoding-api.open-meteo.com/v1/search?name="
       + encodeURIComponent(city) + "&count=1&language=zh&format=json";
@@ -127,7 +110,7 @@ async function loadWeather(cfg) {
   const loc = await locate(cfg.city);
   const u = "https://api.open-meteo.com/v1/forecast?latitude=" + loc.lat
     + "&longitude=" + loc.lon
-    + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code"
+    + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation"
     + "&daily=temperature_2m_max,temperature_2m_min"
     + "&timezone=auto&forecast_days=1";
   const j = await getJSON(u);
@@ -139,11 +122,15 @@ async function loadWeather(cfg) {
     temp: Math.round(c.temperature_2m ?? 0),
     feels: Math.round(c.apparent_temperature ?? 0),
     hum: c.relative_humidity_2m ?? 0,
+    wind: c.wind_speed_10m ?? null,
+    precip: c.precipitation ?? null,
     code: c.weather_code ?? -1,
-    cond: WMO[c.weather_code] || "未知",
+    cond: condText(c.weather_code, LANG),
     hi: hi === null || hi === undefined ? null : Math.round(hi),
     lo: lo === null || lo === undefined ? null : Math.round(lo),
-    city: loc.name,
+    city: cityName(loc, LANG),
+    isDay: c.is_day === 1,
+    tz: j.timezone || null,
     at: new Date().toISOString(),
     offline: false
   };
@@ -152,8 +139,8 @@ async function loadWeather(cfg) {
 import { svgPng as renderSvg, svgText as renderText } from "./render.mjs";
 import { lookupCity } from "./cities.mjs";
 
-function svgPng(w, cfg) { return renderSvg(w, cfg, STR); }
-function svgText(msg) { return renderText(msg, STR); }
+function svgPng(w, cfg) { return renderSvg(w, cfg, LANG); }
+function svgText(msg) { return renderText(msg, LANG); }
 
 // ---------- 状态推送 ----------
 // 已激活的键（键面）与已连接的设置页（inspector）
@@ -198,7 +185,7 @@ function sendState(ctx, data) {
 
 // 细节推给设置页（高低温/湿度/体感/更新时间）
 function pushDetail(w, cfg) {
-  const payload = { weather: w, cfg: config() };
+  const payload = { weather: w, cfg: config(), lang: LANG, tz: w.tz };
   const targets = new Set([...piCtxs, ...activeCtx]);
   if (!targets.size && lastCtx) targets.add(lastCtx);
   for (const k of targets) {
@@ -231,6 +218,10 @@ function normalizeParam(p) {
   if (p.refreshMin !== undefined) {
     const n = parseInt(p.refreshMin, 10);
     if (Number.isFinite(n) && n > 0) out.refreshMin = Math.min(1440, n);
+  }
+  if (p.bgMode !== undefined) {
+    const v = String(p.bgMode);
+    if (v === "auto" || v === "plain" || v === "off") out.bgMode = v;
   }
   return out;
 }

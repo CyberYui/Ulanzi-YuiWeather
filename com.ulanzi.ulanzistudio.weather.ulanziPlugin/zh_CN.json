@@ -1,6 +1,6 @@
 {
-  "Name": "Windows 天气",
-  "Description": "免 API key 的本地天气，断网显示上次结果",
+  "Name": "Yui Weather",
+  "Description": "免 API key 的本地天气（Open-Meteo + 352 城市离线表），断网显示上次结果",
   "Actions": [
     {
       "Name": "天气",

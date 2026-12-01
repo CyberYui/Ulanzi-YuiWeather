@@ -4,9 +4,18 @@ node_modules/
 # 构建产物（由 npm run build 生成）
 dist/
 
+# 生成的设置页城市索引（由 prebuild 生成）
+com.ulanzi.ulanzistudio.weather.ulanziPlugin/property-inspector/weather/city-index.js
+
 # 用户本地设置与缓存（安装时保留，不入库）
 settings.json
 cache.json
+
+# 测试产物
+**/test/out/
+
+# 本地模拟器目录（install:sim 生成）
+UlanziDeckSimulator/
 
 # 编辑器 / 系统
 .DS_Store

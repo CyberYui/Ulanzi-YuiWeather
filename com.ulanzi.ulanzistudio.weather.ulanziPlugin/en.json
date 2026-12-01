@@ -1,6 +1,6 @@
 {
-  "Name": "Windows Weather",
-  "Description": "Keyless local weather; cached value when offline",
+  "Name": "Yui Weather",
+  "Description": "Keyless local weather (Open-Meteo + offline city table); cached value when offline",
   "Actions": [
     {
       "Name": "Weather",

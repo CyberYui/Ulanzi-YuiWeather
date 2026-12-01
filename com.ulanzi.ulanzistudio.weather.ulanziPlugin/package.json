@@ -1,14 +1,16 @@
 {
   "name": "com.ulanzi.ulanzistudio.weather",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
-  "description": "Ulanzi Deck weather plugin: keyless Open-Meteo, 349-city offline table, offline cache",
+  "description": "Ulanzi Deck weather plugin: keyless Open-Meteo, offline city table with pinyin search, trilingual key face, weather-themed backgrounds",
   "main": "dist/app.js",
   "scripts": {
     "build": "node build.mjs",
     "start": "node dist/app.js 127.0.0.1 39069 zh_CN",
-    "install": "node install.mjs"
+    "install": "node install.mjs",
+    "prebuild": "node gen-city-index.mjs",
+    "test": "node test/smoke.mjs && node test/deck-check.cjs"
   },
   "dependencies": {
     "ws": "^8.18.0"

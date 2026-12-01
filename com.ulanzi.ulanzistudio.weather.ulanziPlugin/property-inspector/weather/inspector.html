@@ -34,6 +34,33 @@
     .cities button:hover { border-color: var(--amber); color: var(--amber); }
     .cities button:active { background: var(--card); }
     .hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+
+    /* —— 搜索式下拉（自绘 combobox）—— */
+    .combo { position: relative; }
+    .combo .panel {
+      position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20;
+      max-height: 264px; overflow-y: auto;
+      background: var(--card2); border: 1px solid var(--line); border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(0,0,0,.45);
+      padding: 4px;
+    }
+    .combo .grp {
+      font-size: 10px; color: var(--muted); letter-spacing: .3px;
+      padding: 6px 8px 3px; text-transform: uppercase;
+    }
+    .combo .opt {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    .combo .opt.on, .combo .opt:hover { background: var(--card); }
+    .combo .opt .al { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .combo mark { background: none; color: var(--amber); font-weight: 700; }
+    .combo .empty { padding: 10px 8px; font-size: 12px; color: var(--muted); }
+    .combo .empty button {
+      margin-top: 7px; width: 100%; padding: 6px 8px; font-size: 12px; cursor: pointer;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink);
+    }
+
     .detail { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 11px; }
     .detail h3 {
       font-size: 11px; color: var(--muted); margin: 0 0 9px; font-weight: 600;
@@ -46,6 +73,11 @@
     .cell.wide { grid-column: 1 / -1; }
     .v.muted { font-weight: 400; color: var(--muted); font-size: 12px; }
     .v.warn { color: var(--amber); }
+    .saved {
+      font-size: 11px; color: #6fbf8f; height: 14px; margin-top: 2px;
+      opacity: 0; transition: opacity .18s ease;
+    }
+    .saved.show { opacity: 1; }
     .foot { font-size: 11px; color: var(--muted); margin-top: 9px; line-height: 1.5; }
   </style>
 </head>
@@ -56,12 +88,14 @@
       <div class="uspi-item">
         <div class="uspi-item-label" id="lb-city">显示城市</div>
         <div class="uspi-item-value">
-          <input type="text" id="city" name="city" value="" list="city-list" autocomplete="off">
-          <datalist id="city-list"></datalist>
+          <div class="combo" id="combo">
+            <input type="text" id="city" name="city" value="" autocomplete="off"
+                   role="combobox" aria-expanded="false" aria-controls="combo-panel"
+                   aria-autocomplete="list">
+            <div class="panel" id="combo-panel" hidden></div>
+          </div>
           <div class="uspi-item-label" id="lb-quick" style="margin-top:9px">常用城市</div>
           <div class="cities" id="cities"></div>
-          <div class="uspi-item-label" id="lb-intl" style="margin-top:9px">国外城市</div>
-          <div class="cities" id="cities-intl"></div>
           <div class="hint" id="hint-city">输入城市名（中文或英文），留空则使用默认城市。</div>
         </div>
       </div>
@@ -87,6 +121,17 @@
       </div>
 
       <div class="uspi-item">
+        <div class="uspi-item-label" id="lb-bg">键面背景</div>
+        <div class="uspi-item-value">
+          <select id="bgMode" name="bgMode">
+            <option value="auto">自动（随天气变化）</option>
+            <option value="plain">纯色（只留底色）</option>
+            <option value="off">关闭（纯黑 #14161a）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="uspi-item">
         <div class="uspi-item-label" id="lb-refresh">自动刷新间隔</div>
         <div class="uspi-item-value">
           <select id="refreshMin" name="refreshMin">
@@ -98,6 +143,10 @@
           </select>
           <div class="hint" id="hint-refresh">数据来自 Open-Meteo，免费、无需 API key。</div>
         </div>
+      </div>
+
+      <div class="uspi-item">
+        <div class="saved" id="saved-tip"></div>
       </div>
 
       <div class="detail">
@@ -114,6 +163,7 @@
   <script src="../../libs/js/timers.js"></script>
   <script src="../../libs/js/utils.js"></script>
   <script src="../../libs/js/ulanziApi.js"></script>
+  <script src="./city-index.js"></script>
   <script src="./inspector.js"></script>
 </body>
 </html>

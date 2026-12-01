@@ -1,6 +1,6 @@
 # Ulanzi-YuiWeather
 
-Ulanzi Deck 天气插件 —— 免 API key，内置 **349 个城市**离线表，键面直接显示实时天气。
+Ulanzi Deck 天气插件 —— 免 API key，内置 **352 个城市**离线表，键面直接显示实时天气。
 
 > 适用于 Ulanzi Studio 3.0.11+（JS 插件协议 V2.1.2）。作者：Hirasawa_Yui
 
@@ -11,11 +11,14 @@ Ulanzi Deck 天气插件 —— 免 API key，内置 **349 个城市**离线表�
 ## ✨ 特性
 
 - **免 API key**：直接使用 [Open-Meteo](https://open-meteo.com) 免费接口。
-- **349 城市离线表**（中国 268 + 国际 81）：城市名 → 经纬度在本地解析，**不依赖 geocoding 服务**。
+- **352 城市离线表**（中国 269 + 国际 83）：城市名 → 经纬度在本地解析，**不依赖 geocoding 服务**。
+- **搜索式城市选择**：设置页输入框支持 **中文 / 全拼 / 首字母 / 英文** 混合搜索（如 `qd`、`chongqing`、`xian`、`东京` 都能命中），带高亮与键盘 ↑↓/Enter 操作。
+- **三语键面**：随系统语言在 **简体中文 / 繁體中文 / English** 之间切换（天气描述、城市名、时间格式一起变）。
+- **天气主题背景**：键面底色与装饰随天气现象和昼夜自动变化（晴 / 多云 / 阴 / 雾 / 雨 / 雪 / 雷雨），可在设置页切「自动 / 纯色 / 关闭」。
 - **强制 IPv4**：用 `node:https` 而非 `fetch()`，避开 Node 20 undici 在 IPv6 不可达时不回退的问题（这正是 Studio 里显示「无数据」的根因）。
 - **离线缓存**：取数成功写 `cache.json`；网络异常时自动降级为上次缓存，并在设置页标注「离线缓存」。
 - **限流保护**：遇到 429 进入 5 分钟冷却，冷却期内一律用缓存。
-- **设置页**：13 个常用城市 + 13 个国际城市快捷按钮，输入框带 349 候选（中文/英文均可）。
+- **设置页**：13 个常用城市快捷按钮 + 搜索框 + 温度单位 / 显示城市 / 背景 / 刷新间隔，并展示天气详情（含风速与降水）。
 - **时区自适应**：`timezone=auto`，国外城市（东京、伦敦…）的日期与昼夜正确。
 
 ---
@@ -42,14 +45,15 @@ Ulanzi Deck 天气插件 —— 免 API key，内置 **349 个城市**离线表�
 ## 🛠️ 开发
 
 ```bash
-npm install          # 安装 esbuild / ws
-npm run build        # 打包 src/main.js -> 插件文件夹/dist/app.js
+npm install             # 安装 esbuild / ws
+npm run build           # 生成城市索引 + 打包 src/main.js -> 插件文件夹/dist/app.js
+npm test                # 跑 smoke / deck 测试
 npm run install:studio  # 装到本机 Ulanzi Studio
-npm run install:sim  # 装到官方 SDK 模拟器（需自备，见下）
-npm run package      # 打 dist/com.ulanzi.ulanzistudio.weather.ulanziPlugin.zip
+npm run install:sim     # 装到官方 SDK 模拟器（需自备，见下）
+npm run package         # 打 dist/com.ulanzi.ulanzistudio.weather.ulanziPlugin.zip
 ```
 
-`dist/app.js` 是构建产物，**不要直接改**；改 `src/` 后重新 `npm run build`。
+`dist/app.js` 与 `property-inspector/weather/city-index.js` 都是构建产物，**不要直接改**；改 `src/` 后重新 `npm run build`（`prebuild` 会自动重新生成城市索引）。
 
 本地模拟器（可选）：仓库不附带官方 SDK。需要时把 [UlanziDeckPlugin-SDK](https://github.com/UlanziTechnology/UlanziDeckPlugin-SDK) 克隆到 `ulanzi_plugin_example/`，或设 `ULANZI_SIM_DIR` 指向模拟器的 `plugins` 目录。
 
@@ -60,9 +64,12 @@ Ulanzi-YuiWeather/
 ├── com.ulanzi.ulanzistudio.weather.ulanziPlugin/   # 插件本体（商店打包的就是它）
 │   ├── src/
 │   │   ├── main.js       # 主服务：注册 action、取数、推送状态
-│   │   ├── cities.mjs    # 349 城市离线表 + lookupCity()
-│   │   └── render.mjs    # 键面 SVG 渲染
-│   ├── property-inspector/weather/   # 设置页
+│   │   ├── cities.mjs    # 352 城市离线表（含拼音）+ lookupCity()
+│   │   ├── i18n.mjs      # 三语字符串 / 语言归一 / 城市名与时间本地化
+│   │   └── render.mjs    # 键面 SVG 渲染 + 天气主题背景
+│   ├── property-inspector/weather/   # 设置页（自绘搜索下拉）
+│   ├── gen-city-index.mjs# 由 cities.mjs 生成设置页用的城市索引
+│   ├── test/             # smoke.mjs / deck-check.cjs
 │   ├── assets/icons/     # 图标
 │   ├── libs/             # SDK 公共库
 │   ├── dist/app.js       # 构建产物（gitignore）
@@ -88,9 +95,10 @@ Ulanzi-YuiWeather/
 
 ```bash
 npm run build
+npm test
 git add -A && git commit -m "..."
 git push
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
 
 ---
