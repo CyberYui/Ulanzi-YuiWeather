@@ -1,0 +1,87 @@
+name: release-plugin
+
+# 插件版本号变化时自动构建并发布 GitHub Release。
+# Ulanzi Community Store 会在下次目录构建时收录该 Release。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "*.ulanziPlugin/manifest.json"
+      - "*.ulanziPlugin/src/**"
+      - "*.ulanziPlugin/package.json"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (defaults to manifest Version, e.g. 0.2.0)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build plugin bundle
+        run: npm run build
+
+      - name: Resolve version from manifest
+        id: meta
+        run: |
+          dir=$(ls -d *.ulanziPlugin 2>/dev/null | head -1)
+          if [ -z "$dir" ]; then echo "No .ulanziPlugin folder at the repository root" >&2; exit 1; fi
+          if [ ! -f "$dir/dist/app.js" ]; then echo "dist/app.js missing after build" >&2; exit 1; fi
+          version="${{ github.event.inputs.version }}"
+          version="${version#v}"
+          if [ -z "$version" ]; then version=$(node -p "require('./'+$dir+'/manifest.json').Version"); fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check if release already exists
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.meta.outputs.version }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release v${{ steps.meta.outputs.version }} already exists — skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build plugin zip(s)
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          found=0
+          for dir in *.ulanziPlugin; do
+            [ -d "$dir" ] || continue
+            echo "Packaging $dir"
+            zip -r "${dir}.zip" "$dir" -x "*.DS_Store"
+            found=1
+          done
+          if [ "$found" = "0" ]; then
+            echo "No .ulanziPlugin directory found at the repository root" >&2
+            exit 1
+          fi
+
+      - name: Create GitHub Release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "v$VERSION" \
+            --generate-notes \
+            --latest \
+            *.ulanziPlugin.zip

@@ -1,0 +1,19 @@
+# 依赖
+node_modules/
+ulanzi_plugin_example/**/node_modules/
+
+# 构建产物（由 npm run build 生成；release workflow 会先构建再打包）
+dist/
+*.zip
+*.tgz
+
+# 安装到 Studio / 模拟器时产生的本地设置与缓存
+cache.json
+*.old-*
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

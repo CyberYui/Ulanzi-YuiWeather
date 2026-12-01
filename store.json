@@ -1,0 +1,13 @@
+{
+  "cover": "resources/cover.png",
+  "screenshots": [],
+  "longDescription": "Yui Weather 把天气直接放到 Ulanzi Deck 的键面上：一行显示城市、温度与天气，无需打开任何应用。\n\n数据来自 Open-Meteo（免费、无需 key），内置 349 个城市的离线经纬度表（中国 268 + 国际 81，支持中文与英文城市名），设置页有 349 个候选的下拉列表。取数失败时自动降级到本地缓存并在设置页标注，不会因为一次网络抖动就显示空白。\n\n- 完全离线可用：城市定位走内置表，不依赖地理编码服务\n- 自动缓存：成功取数后写 cache.json，断网时显示上一次结果\n- 限流保护：遇到 429 自动冷却 5 分钟，不反复打接口\n- 中文 / English 双语界面",
+  "deviceTypes": [
+    "deck"
+  ],
+  "tags": [
+    "weather",
+    "utility",
+    "offline"
+  ]
+}

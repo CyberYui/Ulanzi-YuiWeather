@@ -1,14 +1,14 @@
 {
-  "name": "com.ulanzi.ulanzistudio.weather",
+  "name": "ulanzi-yuiweather",
   "version": "0.2.0",
   "private": true,
   "license": "MIT",
-  "description": "Ulanzi Deck weather plugin: keyless Open-Meteo, 349-city offline table, offline cache",
-  "main": "dist/app.js",
+  "description": "Yui Weather - Ulanzi Deck key-face weather plugin (Open-Meteo, offline city table)",
   "scripts": {
-    "build": "node build.mjs",
-    "start": "node dist/app.js 127.0.0.1 39069 zh_CN",
-    "install": "node install.mjs"
+    "build": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/build.mjs",
+    "install": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/install.mjs",
+    "install:sim": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/install.mjs --sim",
+    "package": "node scripts/package.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0"
