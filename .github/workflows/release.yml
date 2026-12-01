@@ -45,7 +45,7 @@ jobs:
           if [ ! -f "$dir/dist/app.js" ]; then echo "dist/app.js missing after build" >&2; exit 1; fi
           version="${{ github.event.inputs.version }}"
           version="${version#v}"
-          if [ -z "$version" ]; then version=$(node -p "require('./'+$dir+'/manifest.json').Version"); fi
+          if [ -z "$version" ]; then version=$(jq -r .Version "$dir/manifest.json"); fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Check if release already exists
