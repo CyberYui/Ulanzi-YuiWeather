@@ -365,11 +365,22 @@ for (const v of Object.values(TABLE)) {
   for (const a of v.al || []) BY_KEY[norm(a)] = v;
 }
 
-// 返回完整对象 { n, a, lat, lon, al, py }；查不到返回 null。
+// 返回完整对象 { name, admin, lat, lon, al, py }；查不到返回 null。
 export function lookupCity(name) {
   const v = BY_KEY[norm(name)];
   if (!v) return null;
   return { name: v.n, admin: v.a, lat: v.lat, lon: v.lon, al: v.al, py: v.py };
+}
+// 归一化成主服务用的形状。lookupCity 返回 {name, admin}，城市表原始行是 {n, a}，
+// 两种都收；name 缺失时回落到空串，调用方不必再猜字段名。
+export function toLocation(hit) {
+  if (!hit) return null;
+  return {
+    lat: hit.lat,
+    lon: hit.lon,
+    name: hit.name || hit.n || "",
+    admin: hit.admin || hit.a || ""
+  };
 }
 // 返回完整对象数组，供设置页构建搜索索引
 export function listCities() {

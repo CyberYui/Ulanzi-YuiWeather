@@ -93,7 +93,7 @@ function getJSON(url) {
 // 表里没有的城市才回退到 geocoding（失败则由上层回退缓存）。
 async function locate(city) {
   const hit = lookupCity(city);
-  if (hit) return { lat: hit.lat, lon: hit.lon, name: hit.n, admin: hit.a };
+  if (hit) return toLocation(hit);
   try {
     const u = "https://geocoding-api.open-meteo.com/v1/search?name="
       + encodeURIComponent(city) + "&count=1&language=zh&format=json";
@@ -137,7 +137,7 @@ async function loadWeather(cfg) {
 }
 
 import { svgPng as renderSvg, svgText as renderText } from "./render.mjs";
-import { lookupCity } from "./cities.mjs";
+import { lookupCity, toLocation } from "./cities.mjs";
 
 function svgPng(w, cfg) { return renderSvg(w, cfg, LANG); }
 function svgText(msg) { return renderText(msg, LANG); }

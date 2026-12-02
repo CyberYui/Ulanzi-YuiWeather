@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { svgPng, svgText } from "../src/render.mjs";
 import { normalizeLang, strings, condText, cityName, fmtTime } from "../src/i18n.mjs";
-import { lookupCity, listCities, cityCount } from "../src/cities.mjs";
+import { lookupCity, listCities, cityCount, toLocation } from "../src/cities.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const decode = (s) => Buffer.from(String(s).split(",").pop(), "base64").toString("utf8");
@@ -34,6 +34,13 @@ ok(!off.includes("<linearGradient"), "bgMode=off has no gradient");
 ok(off.includes("#14161a"), "bgMode=off uses flat #14161a");
 const plain = decode(svgPng(W, { unit: "c", showCity: true, bgMode: "plain" }, "zh_CN"));
 ok(plain.includes("<linearGradient"), "bgMode=plain uses gradient");
+ok(!plain.includes("<image "), "bgMode=plain embeds no image");
+const auto = decode(svgPng(W, { unit: "c", showCity: true, bgMode: "auto" }, "zh_CN"));
+ok(auto.includes("<image ") && auto.includes("data:image/jpeg;base64,"), "bgMode=auto embeds weather background");
+ok(auto.includes('text-anchor="end"') && /x="250" y="136"/.test(auto), "temperature right-aligned");
+ok(decode(svgPng(Object.assign({}, W, { code: 61 }), cfg, "zh_CN")).includes("data:image/jpeg;base64,"),
+   "rain code maps to a background image");
+ok(decode(svgPng(Object.assign({}, W, { temp: -12 }), cfg, "zh_CN")).includes("-12°"), "negative temp renders");
 
 // 3. 三语
 ok(condText(0, "zh_CN") === "晴" && condText(0, "en") === "Clear" && condText(0, "zh_HK") === "晴", "condText trilingual");
@@ -67,6 +74,12 @@ const hit = lookupCity("西宁");
 ok(hit && hit.name === "西宁" && hit.lat > 36 && hit.lat < 38, "lookupCity 西宁");
 ok(cityName(hit, "en") === "Xining", "cityName en");
 ok(cityName(hit, "zh_CN") === "西宁", "cityName zh_CN");
+ok(toLocation(hit).name === "西宁" && toLocation(hit).admin === "青海" && Math.abs(toLocation(hit).lat - hit.lat) < 1e-9,
+   "toLocation normalizes lookupCity result");
+ok(toLocation({ n: "西宁", a: "青海", lat: 36.6, lon: 101.7 }).name === "西宁"
+   && toLocation({ n: "西宁", a: "青海", lat: 36.6, lon: 101.7 }).admin === "青海",
+   "toLocation accepts raw table shape");
+ok(toLocation({ lat: 1, lon: 2 }).name === "" && toLocation(null) === null, "toLocation missing-name/null");
 ok(/^(\d{2}):(\d{2})$/.test(fmtTime(W.at, "Asia/Shanghai", "zh_CN")), "fmtTime hh:mm");
 ok(fmtTime("bad", null, "zh_CN") === "--", "fmtTime invalid");
 

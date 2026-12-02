@@ -14,7 +14,8 @@ Ulanzi Deck 天气插件 —— 免 API key，内置 **352 个城市**离线表�
 - **352 城市离线表**（中国 269 + 国际 83）：城市名 → 经纬度在本地解析，**不依赖 geocoding 服务**。
 - **搜索式城市选择**：设置页输入框支持 **中文 / 全拼 / 首字母 / 英文** 混合搜索（如 `qd`、`chongqing`、`xian`、`东京` 都能命中），带高亮与键盘 ↑↓/Enter 操作。
 - **三语键面**：随系统语言在 **简体中文 / 繁體中文 / English** 之间切换（天气描述、城市名、时间格式一起变）。
-- **天气主题背景**：键面底色与装饰随天气现象和昼夜自动变化（晴 / 多云 / 阴 / 雾 / 雨 / 雪 / 雷雨），可在设置页切「自动 / 纯色 / 关闭」。
+- **天气主题背景**：键面铺一张随天气现象变化的 **256×256 暗色底图**（晴 / 多云 / 阴 / 雾 / 雨 / 雪 / 雷雨 各一张），夜间自动压暗一档，白字始终可读；可在设置页切「自动 / 纯色 / 关闭」。
+- **底图可换**：源图在 `assets/backgrounds/bg-<kind>.jpg`，改图后跑 `node gen-backgrounds.mjs` 重新生成 `src/backgrounds.mjs`（base64），无需改代码。
 - **强制 IPv4**：用 `node:https` 而非 `fetch()`，避开 Node 20 undici 在 IPv6 不可达时不回退的问题（这正是 Studio 里显示「无数据」的根因）。
 - **离线缓存**：取数成功写 `cache.json`；网络异常时自动降级为上次缓存，并在设置页标注「离线缓存」。
 - **限流保护**：遇到 429 进入 5 分钟冷却，冷却期内一律用缓存。
@@ -53,7 +54,7 @@ npm run install:sim     # 装到官方 SDK 模拟器（需自备，见下）
 npm run package         # 打 dist/com.ulanzi.ulanzistudio.weather.ulanziPlugin.zip
 ```
 
-`dist/app.js` 与 `property-inspector/weather/city-index.js` 都是构建产物，**不要直接改**；改 `src/` 后重新 `npm run build`（`prebuild` 会自动重新生成城市索引）。
+`dist/app.js`、`property-inspector/weather/city-index.js` 与 `src/backgrounds.mjs` 都是构建产物，**不要直接改**；改 `src/`（或换底图）后重新 `npm run build`（`prebuild` 会自动重新生成城市索引与底图模块）。
 
 本地模拟器（可选）：仓库不附带官方 SDK。需要时把 [UlanziDeckPlugin-SDK](https://github.com/UlanziTechnology/UlanziDeckPlugin-SDK) 克隆到 `ulanzi_plugin_example/`，或设 `ULANZI_SIM_DIR` 指向模拟器的 `plugins` 目录。
 
@@ -66,11 +67,14 @@ Ulanzi-YuiWeather/
 │   │   ├── main.js       # 主服务：注册 action、取数、推送状态
 │   │   ├── cities.mjs    # 352 城市离线表（含拼音）+ lookupCity()
 │   │   ├── i18n.mjs      # 三语字符串 / 语言归一 / 城市名与时间本地化
-│   │   └── render.mjs    # 键面 SVG 渲染 + 天气主题背景
+│   │   ├── render.mjs    # 键面 SVG 渲染（图标 / 温度 / 城市）
+│   │   └── backgrounds.mjs # 由 gen-backgrounds.mjs 生成的底图（base64，gitignore）
 │   ├── property-inspector/weather/   # 设置页（自绘搜索下拉）
 │   ├── gen-city-index.mjs# 由 cities.mjs 生成设置页用的城市索引
+│   ├── gen-backgrounds.mjs# 由 assets/backgrounds/*.jpg 生成 src/backgrounds.mjs
 │   ├── test/             # smoke.mjs / deck-check.cjs
 │   ├── assets/icons/     # 图标
+│   ├── assets/backgrounds/# 7 张天气底图源图（256×256 JPG）
 │   ├── libs/             # SDK 公共库
 │   ├── dist/app.js       # 构建产物（gitignore）
 │   ├── build.mjs         # esbuild 打包脚本

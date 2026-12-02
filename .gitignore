@@ -7,6 +7,9 @@ dist/
 # 生成的设置页城市索引（由 prebuild 生成）
 com.ulanzi.ulanzistudio.weather.ulanziPlugin/property-inspector/weather/city-index.js
 
+# 生成的天气底图模块（由 gen-backgrounds.mjs 生成）
+com.ulanzi.ulanzistudio.weather.ulanziPlugin/src/backgrounds.mjs
+
 # 用户本地设置与缓存（安装时保留，不入库）
 settings.json
 cache.json

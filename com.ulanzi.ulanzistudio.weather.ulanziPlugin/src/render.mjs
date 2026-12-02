@@ -1,6 +1,7 @@
 // 纯渲染层：不碰网络/协议，可单测（test/render-preview.mjs）
 // 键面只有两行：① 图标 + 度数  ② 天气状态 + 地名；其余细节去设置页。
 import { condText, strings } from "./i18n.mjs";
+import { BG_IMAGES } from "./backgrounds.mjs";
 
 export function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
@@ -87,58 +88,21 @@ export function pictogram(code, cx, cy, scale) {
   return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + s + ')">' + pictogramRaw(code) + "</g>";
 }
 
-// —— 键面背景：16 套配色（8 种天气 × 昼夜），auto 模式按天气取 ——
-// [dayTop, dayBottom, nightTop, nightBottom]
-const BG = {
-  clear:   { day: ["#F2A63B", "#E0722C"], night: ["#101B34", "#060A14"] },
-  partly:  { day: ["#7FA8D8", "#4C6E9E"], night: ["#1B2740", "#0A0F1A"] },
-  overcast:{ day: ["#8C99A8", "#5E6A78"], night: ["#232A35", "#12161C"] },
-  fog:     { day: ["#A8B0B8", "#7C858E"], night: ["#33383E", "#1A1D21"] },
-  rain:    { day: ["#4C6E9E", "#2C4468"], night: ["#16233C", "#0A1220"] },
-  snow:    { day: ["#C9D6E4", "#9FB2C8"], night: ["#2A3444", "#141B26"] },
-  storm:   { day: ["#5A4A8C", "#322458"], night: ["#221A38", "#0C0818"] },
-  none:    { day: ["#4A4E56", "#2A2D33"], night: ["#1A1D22", "#0C0E11"] }
+// —— 键面背景 ——
+// auto 模式铺一张 256×256 天气底图（源图 assets/backgrounds/bg-<kind>.jpg，
+// 由 gen-backgrounds.mjs 转成 base64 写进 src/backgrounds.mjs）。底图已压暗，
+// 白字可读，再叠一层 8% 黑保证对比度。渲染器不支持 SVG 内嵌位图时退回下面的
+// 暗色渐变（同为饱和色，不会变成一片黑）。
+const BG_FALLBACK = {
+  clear:    ["#3A2410", "#1A0F06"],
+  partly:   ["#2A3A55", "#141D2C"],
+  overcast: ["#3A4149", "#1C2025"],
+  fog:      ["#3A4448", "#1A1F22"],
+  rain:     ["#1E2F52", "#0E1728"],
+  snow:     ["#2E3A4C", "#161D28"],
+  storm:    ["#33245C", "#160F28"],
+  none:     ["#2A2D33", "#14161A"]
 };
-
-export function bgColors(code, isDay, bgMode) {
-  const mode = bgMode === "plain" || bgMode === "off" ? "none" : (bgMode || "auto");
-  if (mode === "none" && bgMode === "off") {
-    return { top: "#14161a", bottom: "#14161a", bar: "#5a5f68", decorative: false };
-  }
-  const key = mode === "plain" ? "none" : (BG[pictoKind(code)] ? pictoKind(code) : "none");
-  const pair = BG[key] || BG.none;
-  const c = isDay ? pair.day : pair.night;
-  return { top: c[0], bottom: c[1], bar: c[0], decorative: bgMode !== "plain" };
-}
-
-// 极淡的装饰层（透明度 0.06–0.18），绝不压过读数
-function decoration(code, isDay, bgMode) {
-  if (bgMode === "off" || bgMode === "plain") return "";
-  const kind = pictoKind(code);
-  const op = isDay ? 0.16 : 0.22;
-  const s = [];
-  if (kind === "sun" || kind === "partly") {
-    s.push('<circle cx="206" cy="46" r="40" fill="#ffffff" opacity="' + op + '"/>');
-  } else if (kind === "rain") {
-    for (let k = 0; k < 6; k++) {
-      const x = 22 + k * 38;
-      s.push('<line x1="' + x + '" y1="8" x2="' + (x - 16) + '" y2="58" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="' + (op - 0.04) + '"/>');
-    }
-  } else if (kind === "snow") {
-    for (let k = 0; k < 6; k++) {
-      s.push('<circle cx="' + (26 + k * 38) + '" cy="' + (16 + (k % 3) * 18) + '" r="' + (3 + (k % 2) * 2) + '" fill="#ffffff" opacity="' + op + '"/>');
-    }
-  } else if (kind === "storm") {
-    s.push('<path d="M 232 6 L 214 46 L 228 46 L 206 88" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round" opacity="' + op + '"/>');
-  } else if (kind === "fog") {
-    for (let k = 0; k < 2; k++) {
-      s.push('<rect x="0" y="' + (20 + k * 26) + '" width="256" height="7" fill="#ffffff" opacity="' + (op - 0.06) + '"/>');
-    }
-  } else {
-    s.push('<ellipse cx="212" cy="52" rx="52" ry="26" fill="#ffffff" opacity="' + (op - 0.06) + '"/>');
-  }
-  return s.join("");
-}
 
 function estWidth(str, fs) {
   let w = 0;
@@ -160,32 +124,40 @@ export function svgPng(w, cfg, lang) {
   const unit = c.unit === "f" ? "f" : "c";
   const showCity = c.showCity !== false;
   const t = toUnit(w.temp, unit);
-  const temp = t === null ? "--" : t + "°";
+  const temp = t === null ? "--" : t + "\u00b0";
   const cond = w.cond || STR.nodata;
-  const line2 = cond + (showCity && w.city ? " · " + w.city : "");
-  const bg = bgColors(w.code, w.isDay !== false, c.bgMode);
+  const line2 = cond + (showCity && w.city ? " \u00b7 " + w.city : "");
+  const kind = pictoKind(w.code);
+  const mode = c.bgMode === "off" ? "off" : (c.bgMode === "plain" ? "plain" : "auto");
+  const fb = BG_FALLBACK[kind] || BG_FALLBACK.none;
   const out = [];
   out.push('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"');
   out.push(' viewBox="0 0 256 256" font-family="Source Han Sans SC, Microsoft YaHei, sans-serif">');
-  if (bg.decorative || (bg.top !== bg.bottom)) {
+  if (mode === "off") {
+    out.push('<rect width="256" height="256" fill="#14161a"/>');
+    out.push('<rect x="0" y="0" width="256" height="4" fill="#ffffff" opacity="0.18"/>');
+  } else {
     out.push('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">');
-    out.push('<stop offset="0" stop-color="' + bg.top + '"/><stop offset="1" stop-color="' + bg.bottom + '"/>');
+    out.push('<stop offset="0" stop-color="' + fb[0] + '"/><stop offset="1" stop-color="' + fb[1] + '"/>');
     out.push('</linearGradient></defs>');
     out.push('<rect width="256" height="256" fill="url(#bg)"/>');
-  } else {
-    out.push('<rect width="256" height="256" fill="' + bg.top + '"/>');
+    if (mode === "auto" && BG_IMAGES[kind]) {
+      out.push('<image x="0" y="0" width="256" height="256" preserveAspectRatio="xMidYMid slice" href="' + BG_IMAGES[kind] + '"/>');
+      out.push('<rect width="256" height="256" fill="#000000" opacity="' + (w.isDay === false ? 0.18 : 0.08) + '"/>');
+    } else {
+      out.push('<rect x="0" y="0" width="256" height="4" fill="#ffffff" opacity="0.22"/>');
+    }
   }
-  if (bg.decorative) out.push(decoration(w.code, w.isDay !== false, c.bgMode));
-  out.push('<rect x="0" y="0" width="256" height="6" fill="' + bg.bar + '"/>');
-  out.push(pictogram(w.code, 64, 104, 1.35));
-  const tempFs = fitFont(temp, 62, 128);
-  out.push('<text x="122" y="122" font-size="' + tempFs + '"');
-  out.push(' font-weight="bold" fill="#f2f3f5">' + esc(temp) + "</text>");
-  const l2Fs = fitFont(line2, 27, 232);
-  out.push('<text x="' + cx + '" y="182" text-anchor="middle" font-size="' + l2Fs + '"');
-  out.push(' font-weight="bold" fill="#eef1f5">' + esc(line2) + "</text>");
+  // 图标 + 温度同一行；温度右对齐，负温也不会撞上图标
+  out.push(pictogram(w.code, 60, 112, 1.7));
+  const tempFs = fitFont(temp, 76, 132);
+  out.push('<text x="250" y="136" text-anchor="end" font-size="' + tempFs + '"');
+  out.push(' font-weight="bold" fill="#ffffff">' + esc(temp) + "</text>");
+  const l2Fs = fitFont(line2, 31, 244);
+  out.push('<text x="' + cx + '" y="196" text-anchor="middle" font-size="' + l2Fs + '"');
+  out.push(' font-weight="bold" fill="#f4f6f9">' + esc(line2) + "</text>");
   if (w.offline) {
-    out.push('<text x="' + cx + '" y="220" text-anchor="middle" font-size="16"');
+    out.push('<text x="' + cx + '" y="228" text-anchor="middle" font-size="16"');
     out.push(' fill="#ffd9a0">' + esc(STR.offline) + "</text>");
   }
   out.push("</svg>");
@@ -198,7 +170,7 @@ export function svgText(msg, lang) {
   out.push('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"');
   out.push(' viewBox="0 0 256 256" font-family="Source Han Sans SC, Microsoft YaHei, sans-serif">');
   out.push('<rect width="256" height="256" fill="#14161a"/>');
-  out.push('<rect x="0" y="0" width="256" height="6" fill="#5a5f68"/>');
+  out.push('<rect x="0" y="0" width="256" height="4" fill="#5a5f68"/>');
   out.push('<g opacity="0.45">' + pictogram(3, 128, 92) + "</g>");
   out.push('<text x="128" y="180" text-anchor="middle" font-size="30"');
   out.push(' font-weight="bold" fill="#c8ccd4">' + esc(msg || STR.nodata) + "</text>");
