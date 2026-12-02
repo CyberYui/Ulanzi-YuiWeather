@@ -1,0 +1,68 @@
+name: verify
+
+# 深度自检：比 ci.yml 多几道结构性检查 ——
+#   1) 三语键位 / 天气码覆盖是否齐平
+#   2) 产物 bundle 是否完整、体积是否异常、有没有调试残留
+#   3) root / plugin / manifest 三处版本号是否一致
+#   4) 仓库里有没有混进密钥
+# PR 与 main 都会跑；ci.yml 负责「能构建」，这里负责「没退化」。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build plugin bundle
+        run: npm run build
+
+      - name: Smoke tests
+        run: node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/smoke.mjs
+
+      - name: 三语 / 城市表一致性
+        run: node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/verify-i18n.mjs
+
+      - name: 产物完整性与体积
+        run: node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/verify-bundle.mjs
+
+      - name: 版本号三处一致
+        run: |
+          root=$(jq -r .version package.json)
+          plug=$(jq -r .version com.ulanzi.ulanzistudio.weather.ulanziPlugin/package.json)
+          man=$(jq -r .Version com.ulanzi.ulanzistudio.weather.ulanziPlugin/manifest.json)
+          echo "root=$root  plugin=$plug  manifest=$man"
+          if [ "$root" != "$plug" ]; then echo "root 与 plugin 的 package.json 版本不一致"; exit 1; fi
+          if [ "$root" != "$man" ]; then echo "manifest.json 的 Version 与 package.json 不一致"; exit 1; fi
+
+      - name: 密钥与敏感串扫描
+        run: |
+          if git grep -nEi '(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|hmcp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AKID[A-Za-z0-9]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' -- . ':!package-lock.json'; then
+            echo "仓库里发现了疑似密钥，请移除后再提交。"; exit 1
+          else
+            echo "未发现疑似密钥。"
+          fi
+
+      - name: 三语资源文件齐平
+        run: |
+          for f in zh_CN.json en.json; do
+            test -f "com.ulanzi.ulanzistudio.weather.ulanziPlugin/$f" || { echo "缺少 $f"; exit 1; }
+          done
+          a=$(jq -S 'keys' com.ulanzi.ulanzistudio.weather.ulanziPlugin/zh_CN.json)
+          b=$(jq -S 'keys' com.ulanzi.ulanzistudio.weather.ulanziPlugin/en.json)
+          if [ "$a" != "$b" ]; then echo "zh_CN.json 与 en.json 的顶层键不一致"; exit 1; fi
