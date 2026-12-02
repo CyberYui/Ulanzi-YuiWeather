@@ -93,10 +93,13 @@ export function pictogram(code, cx, cy, scale) {
 // 由 gen-backgrounds.mjs 转成 base64 写进 src/backgrounds.mjs）。底图已压暗，
 // 白字可读，再叠一层 8% 黑保证对比度。渲染器不支持 SVG 内嵌位图时退回下面的
 // 暗色渐变（同为饱和色，不会变成一片黑）。
+// 键必须与 pictoKind() 的返回值一致（sun/partly/cloud/fog/rain/snow/storm）。
+// 曾经写成 clear/overcast，与 pictoKind 的 sun/cloud 错配 ⇒ 晴天与阴天静默
+// 落到 none 的灰色渐变，主题色完全不生效。改这里前先对齐 pictoKind。
 const BG_FALLBACK = {
-  clear:    ["#3A2410", "#1A0F06"],
+  sun:      ["#3A2410", "#1A0F06"],
   partly:   ["#2A3A55", "#141D2C"],
-  overcast: ["#3A4149", "#1C2025"],
+  cloud:    ["#3A4149", "#1C2025"],
   fog:      ["#3A4448", "#1A1F22"],
   rain:     ["#1E2F52", "#0E1728"],
   snow:     ["#2E3A4C", "#161D28"],
@@ -106,7 +109,8 @@ const BG_FALLBACK = {
 
 function estWidth(str, fs) {
   let w = 0;
-  for (const ch of String(str)) w += /[\u2e80-\uffff]/.test(ch) ? fs : fs * 0.55;
+  // \u00b7(·) / 破折号等分隔符按全宽算，否则含间隔号的第二行会被低估、字号偏大
+  for (const ch of String(str)) w += /[\u2e80-\uffff\u00b7\u2013\u2014]/.test(ch) ? fs : fs * 0.55;
   return w;
 }
 

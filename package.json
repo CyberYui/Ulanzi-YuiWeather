@@ -9,7 +9,9 @@
     "build": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/build.mjs",
     "install:studio": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/install.mjs",
     "install:sim": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/install.mjs --sim",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs",
+    "test": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/gen-backgrounds.mjs && node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/smoke.mjs",
+    "screenshots": "node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/make-screenshots.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0"

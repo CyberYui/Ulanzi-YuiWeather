@@ -40,6 +40,14 @@ ok(auto.includes("<image ") && auto.includes("data:image/jpeg;base64,"), "bgMode
 ok(auto.includes('text-anchor="end"') && /x="250" y="136"/.test(auto), "temperature right-aligned");
 ok(decode(svgPng(Object.assign({}, W, { code: 61 }), cfg, "zh_CN")).includes("data:image/jpeg;base64,"),
    "rain code maps to a background image");
+// 2b. 主题渐变键必须与 pictoKind() 对齐 —— 曾经写成 clear/overcast，
+// 与 pictoKind 的 sun/cloud 错配 ⇒ 晴天/阴天静默落到 none 的灰色渐变。
+const sunGrad = decode(svgPng(Object.assign({}, W, { code: 0 }), cfg, "zh_CN"));
+const cloudGrad = decode(svgPng(Object.assign({}, W, { code: 3 }), cfg, "zh_CN"));
+ok(sunGrad.includes("#3A2410"), "sunny gradient uses themed warm stop");
+ok(cloudGrad.includes("#3A4149"), "overcast gradient uses themed steel stop");
+ok(sunGrad !== cloudGrad, "sunny and overcast gradients differ");
+ok(!sunGrad.includes("#2A2D33"), "sunny does not fall back to the neutral gradient");
 ok(decode(svgPng(Object.assign({}, W, { temp: -12 }), cfg, "zh_CN")).includes("-12°"), "negative temp renders");
 
 // 3. 三语

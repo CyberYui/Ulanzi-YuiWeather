@@ -8,6 +8,8 @@ import path from "node:path";
 import http from "node:http";
 import https from "node:https";
 import { normalizeLang, strings, condText, cityName } from "./i18n.mjs";
+import { svgPng, svgText } from "./render.mjs";
+import { lookupCity, toLocation } from "./cities.mjs";
 
 const UUID = "com.ulanzi.ulanzistudio.weather";
 const WS_IP = process.argv[2] || "127.0.0.1";
@@ -58,7 +60,7 @@ function getJSON(url) {
       path: u.pathname + u.search,
       method: "GET",
       family: 4,
-      timeout: 12000,
+      timeout: 6000,
       headers: {
         "User-Agent": "ulanzi-deck-weather/1.0 (local key-face plugin)",
         "Host": u.hostname,
@@ -96,7 +98,7 @@ async function locate(city) {
   if (hit) return toLocation(hit);
   try {
     const u = "https://geocoding-api.open-meteo.com/v1/search?name="
-      + encodeURIComponent(city) + "&count=1&language=zh&format=json";
+      + encodeURIComponent(city) + "&count=1&language=" + (LANG === "en" ? "en" : "zh") + "&format=json";
     const j = await getJSON(u);
     const r = j.results && j.results[0];
     if (r) return { lat: r.latitude, lon: r.longitude, name: r.name || city };
@@ -136,12 +138,6 @@ async function loadWeather(cfg) {
   };
 }
 
-import { svgPng as renderSvg, svgText as renderText } from "./render.mjs";
-import { lookupCity, toLocation } from "./cities.mjs";
-
-function svgPng(w, cfg) { return renderSvg(w, cfg, LANG); }
-function svgText(msg) { return renderText(msg, LANG); }
-
 // ---------- 状态推送 ----------
 // 已激活的键（键面）与已连接的设置页（inspector）
 const activeCtx = new Set();
@@ -171,7 +167,7 @@ async function renderAndPush(ctx, cfg) {
     }
   }
   last = w;
-  const data = w.temp === null ? svgText(STR.nodata) : svgPng(w, cfg);
+  const data = w.temp === null ? svgText(STR.nodata, LANG) : svgPng(w, cfg, LANG);
   sendState(ctx, data);
   pushDetail(w, cfg);
 }
@@ -186,8 +182,8 @@ function sendState(ctx, data) {
 // 细节推给设置页（高低温/湿度/体感/更新时间）
 function pushDetail(w, cfg) {
   const payload = { weather: w, cfg: config(), lang: LANG, tz: w.tz };
+  // 只推给还活着的上下文；lastCtx 可能是早已关闭的键面，推它没有意义
   const targets = new Set([...piCtxs, ...activeCtx]);
-  if (!targets.size && lastCtx) targets.add(lastCtx);
   for (const k of targets) {
     const c = parseCtx(k);
     rawSend({
@@ -236,7 +232,14 @@ function connect() {
   console.log("[weather] connect " + WS_URL + " as " + UUID);
   ws = new WebSocket(WS_URL);
   ws.on("open", () => rawSend({ code: 0, cmd: "connected", uuid: UUID }));
-  ws.on("message", (buf) => onMessage(JSON.parse(buf.toString())));
+  ws.on("message", (buf) => {
+    let m;
+    try { m = JSON.parse(buf.toString()); } catch (e) {
+      console.log("[weather] bad frame: " + e.message);
+      return;
+    }
+    onMessage(m);
+  });
   ws.on("close", () => { console.log("[weather] closed, reconnect"); setTimeout(connect, 1500); });
   ws.on("error", (e) => console.log("[weather] ws error: " + e.message));
 }

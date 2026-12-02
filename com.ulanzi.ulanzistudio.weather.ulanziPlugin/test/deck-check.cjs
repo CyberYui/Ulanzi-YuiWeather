@@ -20,4 +20,5 @@ ws.on("message", (b) => {
   }
 });
 ws.on("error", (e) => console.log("err " + e.message));
-setTimeout(() => { console.log("states=" + seen.length); process.exit(0); }, 9000);
+// 取数超时（6s）+ 重试/回退，窗口给足 20s，否则网络慢时会误报 0
+setTimeout(() => { console.log("states=" + seen.length); process.exit(0); }, 20000);
