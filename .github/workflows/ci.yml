@@ -32,6 +32,10 @@ jobs:
 
       - name: 打包产物自检
         run: |
-          test -f com.ulanzi.ulanzistudio.weather.ulanziPlugin/dist/app.js
-          grep -q "sendToPropertyInspector" com.ulanzi.ulanzistudio.weather.ulanziPlugin/dist/app.js
-          grep -q "property-inspector" com.ulanzi.ulanzistudio.weather.ulanziPlugin/dist/app.js
+          dir=com.ulanzi.ulanzistudio.weather.ulanziPlugin
+          test -f "$dir/dist/app.js"
+          grep -q "sendToPropertyInspector" "$dir/dist/app.js"
+          grep -q "didReceiveSettings" "$dir/dist/app.js"
+          # 设置页是独立文件，不进 bundle，单独确认存在
+          test -f "$dir/property-inspector/weather/inspector.html"
+          test -f "$dir/property-inspector/weather/inspector.js"
