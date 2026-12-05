@@ -67,7 +67,16 @@ jobs:
           for dir in *.ulanziPlugin; do
             [ -d "$dir" ] || continue
             echo "Packaging $dir"
-            zip -r "${dir}.zip" "$dir" -x "*.DS_Store"
+            # 只打包运行所需文件：src/ test/ 构建脚本不进商店包
+            zip -r "${dir}.zip" "$dir" \
+              -x "*.DS_Store" \
+              -x "${dir}/src/*" \
+              -x "${dir}/test/*" \
+              -x "${dir}/build.mjs" \
+              -x "${dir}/gen-*.mjs" \
+              -x "${dir}/install.mjs" \
+              -x "${dir}/node_modules/*" \
+              -x "${dir}/cache.json"
             found=1
           done
           if [ "$found" = "0" ]; then
