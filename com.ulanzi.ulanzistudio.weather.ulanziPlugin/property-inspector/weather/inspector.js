@@ -73,9 +73,11 @@ function esc(s) {
   }[c]))
 }
 
+// k 与 v 都可能来自远端（Open-Meteo 的城市名）或用户输入，进 innerHTML 前必须转义，
+// 否则城市名里带 <img src=x onerror=...> 就会在设置页里被执行。
 function cell(k, v, wide, muted) {
-  return '<div class="cell' + (wide ? ' wide' : '') + '"><div class="k">' + k + '</div>'
-    + '<div class="v' + (muted ? ' muted' : '') + '">' + v + '</div></div>'
+  return '<div class="cell' + (wide ? ' wide' : '') + '"><div class="k">' + esc(k) + '</div>'
+    + '<div class="v' + (muted ? ' muted' : '') + '">' + esc(v) + '</div></div>'
 }
 
 function renderDetail(payload) {
