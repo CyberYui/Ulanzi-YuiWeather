@@ -1,7 +1,12 @@
 // 三语一致性 + 城市表规模 + 语言归一（不连网，不需要模拟器）
 // 运行：node test/verify-i18n.mjs
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { normalizeLang, strings, condText, cityName } from "../src/i18n.mjs";
 import { cityCount, lookupCity, listCities } from "../src/cities.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL: " + msg); } };
@@ -63,6 +68,46 @@ for (const c of listCities()) {
   if (byPy && byAl) idxOk++; else badRows.push(c.n);
 }
 ok(idxOk === cityCount(), "城市索引只覆盖了 " + idxOk + "/" + cityCount() + " 行，缺: " + badRows.slice(0, 5).join(","));
+
+// 5. 设置页的三份文案（zh_CN / zh_HK / en）键位必须一致，英文那份不能夹带中文
+//    设置页是普通脚本不好 import，这里按文件里的三块字面量静态比对
+const insp = fs.readFileSync(path.join(HERE, "..", "property-inspector", "weather", "inspector.js"), "utf8");
+const sStart = insp.indexOf("const S = ");
+const sEnd = insp.indexOf("\nfunction t(", sStart);
+ok(sStart >= 0 && sEnd > sStart, "inspector.js 里找不到 S 字典");
+const block = insp.slice(sStart, sEnd);
+const parts = block.split(/\n\} : /);
+ok(parts.length === 3, "S 字典不是三份（实际 " + parts.length + " 份）");
+if (parts.length === 3) {
+  const keySets = parts.map((p) => {
+    const ks = new Set();
+    for (const m of p.matchAll(/^\s{2}([A-Za-z][A-Za-z0-9_]*):/gm)) ks.add(m[1]);
+    return ks;
+  });
+  const labels = ["en", "zh_HK", "zh_CN"];
+  const baseKeys = Array.from(keySets[2]).sort().join(",");
+  for (let i = 0; i < 3; i++) {
+    const got = Array.from(keySets[i]).sort().join(",");
+    ok(got === baseKeys, "设置页 " + labels[i] + " 的键位与 zh_CN 不一致：缺 " +
+       Array.from(keySets[2]).filter((k) => !keySets[i].has(k)).join(",") + "，多 " +
+       Array.from(keySets[i]).filter((k) => !keySets[2].has(k)).join(","));
+  }
+  const cjk = parts[0].match(/[\u4e00-\u9fff]/g);
+  ok(!cjk, "设置页英文文案里夹带了中文：" + (cjk ? cjk.slice(0, 8).join("") : ""));
+  ok(keySets[0].has("title") && keySets[1].has("title") && keySets[2].has("title"), "设置页三份都缺 title");
+
+  // 常用城市 chips 必须都能在城市表里查到，否则点了没反应（静默丢 chip）
+  const qm = insp.match(/const QUICK_BY_LANG = (\{[\s\S]*?\n\})/);
+  ok(!!qm, "inspector.js 里找不到 QUICK_BY_LANG");
+  if (qm) {
+    const table = new Function("return " + qm[1])();
+    for (const [lang, names] of Object.entries(table)) {
+      ok(Array.isArray(names) && names.length === 13,
+         "QUICK_BY_LANG." + lang + " 不是 13 个（实际 " + ((names || []).length) + "）");
+      for (const n of names) ok(lookupCity(n) != null, "常用城市 " + lang + " 的「" + n + "」查不到记录");
+    }
+  }
+}
 
 console.log("verify-i18n: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

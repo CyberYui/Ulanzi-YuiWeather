@@ -95,13 +95,17 @@ unzip -o com.ulanzi.ulanzistudio.weather.ulanziPlugin.zip \
 
 | 项 | 可选值 | 默认 | 说明 |
 |---|---|---|---|
-| 城市 | 输入即搜（中文 / 拼音 / 首字母） | 北京 | 命中 0 时可用「使用自定义城市」手工提交 |
-| 刷新间隔 | 5 / 10 / 15 / 30 / 60 分钟 | 15 | 主进程按这个间隔刷新所有已激活键 |
+| 城市 | 输入即搜（中文 / 拼音 / 首字母 / 别名） | 北京 | 命中 0 时可用「使用自定义城市」手工提交；存的是中文正式名，显示跟随界面语言 |
+| 刷新间隔 | 5 / 10 / 15 / 30 / 60 分钟 | 15 | 每个键按自己的间隔刷新，互不干扰 |
 | 温度单位 | °C / °F | °C | 华氏自动换算并保留整数 |
 | 显示城市 | 显示 / 隐藏 | 显示 | 隐藏时下行只显示天气 |
 | 键面背景 | 自动 / 纯色 / 关闭 | 自动 | 自动 = 随天气主题变化 |
 
 设置改动**立即生效**并写回 `settings.json`，不需要重启 Studio。
+
+**每个键一份配置。** 同一个面板上放几个键，就各有各的城市、单位与刷新间隔：在 A 键上改成东京，不会动 B 键的北京。`settings.json` 里按 `uuid___key___actionid` 分份存放，旧版本的单份全局配置会被读成兜底值（没单独配过的键继续用它），升级不丢设置。
+
+**「常用城市」给哪些。** 设置页顶部那一行 chips 按界面语言给，不按 IP 猜：简体中文给国内高频城市，繁體中文给港澳与国际城市，English 给 13 个国际城市（纽约 / 伦敦 / 东京 / 巴黎 / 新加坡 / 悉尼 / 洛杉矶 / 旧金山 / 柏林 / 多伦多 / 首尔 / 香港 / 迪拜）。插件上架的是海外社区，英文界面里摆一列国内小城没有意义。
 
 ---
 
@@ -116,6 +120,7 @@ Ulanzi-YuiWeather/
 │   │   ├── main.js         # WebSocket 服务 + 取数 + 缓存 + 定时刷新
 │   │   ├── render.mjs      # 键面 SVG 渲染（图标 / 排版 / 背景 / 单位换算）
 │   │   ├── i18n.mjs        # 三语文案与 WMO 天气码文案
+│   │   ├── config.mjs      # 配置分键存取（旧扁平格式自动升级为 legacy 兜底）
 │   │   ├── cities.mjs      # 离线城市表（gen-city-index.mjs 生成）
 │   │   └── backgrounds.mjs # 主题底图（gen-backgrounds.mjs 生成）
 │   ├── property-inspector/weather/   # 设置页（inspector.html + inspector.js + city-index.js）
@@ -126,7 +131,7 @@ Ulanzi-YuiWeather/
 │   ├── install.mjs         # 安装到 Studio / 模拟器（--sim）
 │   ├── gen-city-index.mjs  # 生成 city-index.js
 │   ├── gen-backgrounds.mjs # 生成 backgrounds.mjs
-│   └── test/               # smoke / deck-check / render-preview / make-screenshots
+│   └── test/               # smoke / config / verify-i18n / protocol / deck-check
 ├── resources/
 │   ├── cover-2x1.png       # 商店封面（2:1）
 │   ├── banner-3x2.png      # 商店 Banner（3:2）
@@ -142,7 +147,7 @@ Ulanzi-YuiWeather/
 ```bash
 npm install            # 安装 esbuild（ws 会被打包进 dist）
 npm run build          # 生成 city-index.js / backgrounds.mjs，再打包 dist/app.js
-npm test               # 生成背景 + 跑 smoke.mjs（87 项）
+npm test               # 生成背景 + smoke(87) + config(36) + verify-i18n(246) + protocol(13)
 npm run install:studio # 安装到真实 Ulanzi Deck Studio
 npm run install:sim    # 安装到 SDK 自带模拟器
 npm run screenshots    # 重新生成 resources/screenshots/*.svg
@@ -153,6 +158,8 @@ npm run screenshots    # 重新生成 resources/screenshots/*.svg
 - **不要手改** `src/cities.mjs` 与 `src/backgrounds.mjs` —— 它们是生成物，改 `gen-*.mjs` 后重新构建。
 - **不要手改** `dist/app.js` —— 它不入库，改 `src/` 后 `npm run build`。
 - 新增天气码文案改 `src/i18n.mjs`，中英文案都要补。
+- 设置页新增文案改 `property-inspector/weather/inspector.js` 里的 `S` 字典，**三份都要补**（zh_CN / zh_HK / en），`node test/verify-i18n.mjs` 只校验主进程那三语表，设置页的三份靠人工对齐。
+- 配置相关的行为改 `src/config.mjs`，不要往 `main.js` 里塞；`test/config.mjs` 覆盖分键隔离与旧格式升级。
 - 键面改动请用 `node test/render-preview.mjs` 目视确认排版。
 
 <details>
@@ -166,10 +173,11 @@ npm run screenshots    # 重新生成 resources/screenshots/*.svg
 | Studio → 插件 | 插件 → Studio |
 |---|---|
 | `add` / `setactive`：键被放到面板上，立刻渲染一次 | `state`：`{statelist:[{uuid,key,type:1,actionid,data}]}`，`data` 是 `data:image/svg+xml;base64,...` |
-| `run` / `paramfromapp` / `paramfromplugin`：设置变更 | `paramfromplugin`：`{param: cfg}` 回读当前设置 |
-| `getSettings`：设置页打开 | `didReceiveSettings`：`{settings: cfg}` |
-| `sendToPlugin`（`payload.action === "weatherDetail"`）：设置页要详情 | `sendToPropertyInspector`：`{payload:{weather, cfg, lang, tz}}` |
-| `clear` / `init`：忽略 | — |
+| `run` / `paramfromapp` / `paramfromplugin`：设置变更 | `paramfromplugin`：`{param: cfg}` 回读**该键**当前设置 |
+| `getSettings`：设置页打开 | `didReceiveSettings`：`{settings: cfg}`（该键的配置） |
+| `sendToPlugin`（`payload.action === "weatherDetail"`）：设置页要详情 | `sendToPropertyInspector`：`{payload:{weather, cfg, lang, tz}}`，**只发给该键自己的设置页** |
+| `clear`：键被移除，清掉它的定时器与缓存 | — |
+| `init`：忽略 | — |
 
 > Studio 对每条消息都会回一份带 `code` 的回执（replay），插件按 `if (m.code !== undefined) return` 丢弃，避免把回执当新指令。
 

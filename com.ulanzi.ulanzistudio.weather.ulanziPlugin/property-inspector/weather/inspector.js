@@ -5,14 +5,21 @@ let ACTION_SETTING = {}
 let form = ''
 let CITY = []
 
-// 用户常用城市（一行 chips，可点击）
-const QUICK = ['西宁', '海东', '许昌', '北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '西安', '重庆', '南京']
+// 常用城市：按界面语言给不同的一行 chips。
+// 插件上架的是海外社区，英文界面里摆一列国内小城没有意义；
+// 中文界面留国内高频，繁体界面给港澳与国际。
+const QUICK_BY_LANG = {
+  zh_CN: ['北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '西安', '南京', '重庆', '天津', '苏州', '长沙'],
+  zh_HK: ['香港', '台北', '东京', '首尔', '新加坡', '伦敦', '巴黎', '纽约', '悉尼', '洛杉矶', '多伦多', '曼谷', '迪拜'],
+  en: ['New York', 'London', 'Tokyo', 'Paris', 'Singapore', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Seoul', 'Hong Kong', 'Dubai']
+}
+function quickCities() { return QUICK_BY_LANG[LANG] || QUICK_BY_LANG.zh_CN }
 
 const L = (typeof Utils !== 'undefined' && Utils.getLanguage) ? Utils.getLanguage() : 'zh_CN'
 const LANG = normalizeLang(L)
 const EN = LANG === 'en'
 const S = EN ? {
-  city: 'City', unit: 'Unit', showCity: 'Show city on key', bg: 'Key background', refresh: 'Refresh interval',
+  title: 'Weather', city: 'City', unit: 'Unit', showCity: 'Show city on key', bg: 'Key background', refresh: 'Refresh interval',
   quick: 'Frequent', detail: 'Current weather', cond: 'Condition', temp: 'Temp', feels: 'Feels like',
   hi: 'High', lo: 'Low', hum: 'Humidity', place: 'Place', src: 'Source', wind: 'Wind', precip: 'Precip',
   updated: 'Updated', offline: 'offline cache', live: 'Open-Meteo',
@@ -22,9 +29,27 @@ const S = EN ? {
   empty: 'No match. Use a custom name and press Enter to look it up online.',
   emptyBtn: 'Use custom name',
   saved: 'Saved',
-  bgAuto: 'Auto (follows weather)', bgPlain: 'Flat (no decoration)', bgOff: 'Off (solid #14161a)'
+  bgAuto: 'Auto (follows weather)', bgPlain: 'Flat (no decoration)', bgOff: 'Off (solid #14161a)',
+  unitC: 'Celsius °C', unitF: 'Fahrenheit °F', waiting: 'waiting for data',
+  showOn: 'Show (weather · city)', showOff: 'Hide (weather only)',
+  refreshN: (n) => 'Every ' + n + ' min'
+} : LANG === 'zh_HK' ? {
+  title: '天氣', city: '顯示城市', unit: '溫度單位', showCity: '在鍵面顯示城市', bg: '鍵面背景', refresh: '自動更新間隔',
+  quick: '常用城市', detail: '目前天氣詳情', cond: '天氣', temp: '溫度', feels: '體感',
+  hi: '最高', lo: '最低', hum: '濕度', place: '城市', src: '資料來源', wind: '風速', precip: '降水',
+  updated: '更新時間', offline: '離線快取', live: 'Open-Meteo',
+  hintCity: '輸入城市名稱（中文 / 英文 / 拼音），留空則使用預設城市。',
+  hintRefresh: '資料來自 Open-Meteo，免費、無需 API key。',
+  grpFrequent: '常用', grpAll: '全部城市',
+  empty: '沒有相符項目。輸入自訂名稱並按 Enter，可連網查詢。',
+  emptyBtn: '使用自訂名稱',
+  saved: '已儲存',
+  bgAuto: '自動（隨天氣變化）', bgPlain: '純色（只留底色）', bgOff: '關閉（純黑 #14161a）',
+  unitC: '攝氏 °C', unitF: '華氏 °F', waiting: '等待主服務資料',
+  showOn: '顯示（天氣 · 城市）', showOff: '隱藏（只顯示天氣）',
+  refreshN: (n) => '每 ' + n + ' 分鐘'
 } : {
-  city: '显示城市', unit: '温度单位', showCity: '在键面显示城市名', bg: '键面背景', refresh: '自动刷新间隔',
+  title: '天气', city: '显示城市', unit: '温度单位', showCity: '在键面显示城市名', bg: '键面背景', refresh: '自动刷新间隔',
   quick: '常用城市', detail: '当前天气详情', cond: '天气', temp: '温度', feels: '体感',
   hi: '最高', lo: '最低', hum: '湿度', place: '城市', src: '数据来源', wind: '风速', precip: '降水',
   updated: '更新时间', offline: '离线缓存', live: 'Open-Meteo',
@@ -34,10 +59,40 @@ const S = EN ? {
   empty: '没有匹配项。输入自定义名称并回车，可联网查询。',
   emptyBtn: '使用自定义名称',
   saved: '已保存',
-  bgAuto: '自动（随天气变化）', bgPlain: '纯色（只留底色）', bgOff: '关闭（纯黑 #14161a）'
+  bgAuto: '自动（随天气变化）', bgPlain: '纯色（只留底色）', bgOff: '关闭（纯黑 #14161a）',
+  unitC: '摄氏度 °C', unitF: '华氏度 °F', waiting: '等待主服务数据',
+  showOn: '显示（天气 · 城市）', showOff: '隐藏（只显示天气）',
+  refreshN: (n) => '每 ' + n + ' 分钟'
 }
 
 function t(id, txt) { const el = document.querySelector('#' + id); if (el) el.textContent = txt }
+
+// 城市记录的主键是中文正式名（配置里也存这个），显示层再按界面语言换写法
+function cityLabel(rec) {
+  if (!rec) return ''
+  if (LANG === 'en') return (rec.al && rec.al[0]) || rec.n
+  return rec.n
+}
+
+// 输入框里可能是英文/拼音/中文，统一反查回记录
+function resolveChip(name) {
+  const q = String(name == null ? '' : name).trim().toLowerCase()
+  if (!q) return null
+  return (CITY || []).find((c) => {
+    if (!c) return false
+    if (String(c.n).toLowerCase() === q) return true
+    if (String(c.py || '').replace(/\s+/g, '').toLowerCase() === q.replace(/\s+/g, '')) return true
+    return (c.al || []).some((a) => String(a).toLowerCase() === q)
+  }) || null
+}
+
+// 常用城市 chips 解析成正式名，英文界面的 'New York' 也能命中「纽约」
+function quickNames() {
+  return quickCities().map((n) => {
+    const rec = resolveChip(n)
+    return rec ? rec.n : null
+  }).filter(Boolean)
+}
 
 // —— 语言归一（与主进程 src/i18n.mjs 保持一致）——
 function normalizeLang(raw) {
@@ -85,7 +140,7 @@ function renderDetail(payload) {
   const foot = document.querySelector('#detail-foot')
   if (!grid) return
   if (!payload || !payload.weather) {
-    grid.innerHTML = cell(S.cond, EN ? 'waiting for data' : '等待主服务数据', true, true)
+    grid.innerHTML = cell(S.cond, S.waiting, true, true)
     foot.textContent = ''
     return
   }
@@ -123,12 +178,8 @@ function applyParam(p) {
   if (ACTION_SETTING.weather) renderDetail({ weather: ACTION_SETTING.weather, cfg: ACTION_SETTING.cfg, tz: ACTION_SETTING.tz })
   // 让 combobox 的输入框显示保存下来的城市（按当前语言显示，找不到则原样）
   const ci = document.querySelector('#city')
-  if (ci && ACTION_SETTING.city) {
-    let label = ACTION_SETTING.city
-    const rec = (CITY || []).find((c) => c && c.n === ACTION_SETTING.city)
-    if (rec) label = EN ? ((rec.al && rec.al[0]) || rec.n) : rec.n
-    ci.value = label
-  }
+  const cityRec = ACTION_SETTING.city ? resolveChip(ACTION_SETTING.city) : null
+  if (ci) ci.value = cityRec ? cityLabel(cityRec) : (ACTION_SETTING.city || '')
 }
 
 let savedTimer = null
@@ -141,10 +192,16 @@ function flashSaved() {
   savedTimer = setTimeout(() => el.classList.remove('show'), 1400)
 }
 
-function send() {
+function send(fixedCity) {
   const v = Utils.getFormValue(form)
   // 空城市 -> 交给主服务用默认值，避免把空串写进配置
   if (!v.city) delete v.city
+  // 显示层可能是英文，配置里一律存正式名，换语言时才不会丢
+  else if (fixedCity) v.city = fixedCity
+  else {
+    const rec = resolveChip(String(v.city).trim())
+    if (rec) v.city = rec.n
+  }
   ACTION_SETTING = v
   $UD.sendParamFromPlugin(ACTION_SETTING)
   flashSaved()
@@ -214,7 +271,7 @@ function renderPanel() {
   }
   const frag = document.createDocumentFragment()
   const show = hits.slice(0, 50)
-  const qset = new Set(QUICK.filter((n) => hits.some((h) => h.n === n)))
+  const qset = new Set(quickNames().filter((cn) => hits.some((h) => h.n === cn)))
   if (qset.size) {
     const g = document.createElement('div'); g.className = 'grp'; g.textContent = S.grpFrequent; frag.appendChild(g)
     for (const rec of show.filter((r) => qset.has(r.n))) frag.appendChild(optEl(rec, q))
@@ -238,11 +295,14 @@ function renderPanel() {
 }
 
 function optEl(rec, q) {
+  // 主标签按界面语言给，副标签给另一种写法；写进配置的永远是 rec.n
+  const main = cityLabel(rec)
+  const sub = main === rec.n ? ((rec.al && rec.al[0]) || '') : rec.n
   const d = document.createElement('div')
   d.className = 'opt'
-  d.dataset.name = rec.n
-  const al = (rec.al && rec.al.length) ? rec.al[0] : ''
-  d.innerHTML = '<span>' + mark(rec.n, q) + '</span><span class="al">' + esc(al + (rec.a ? ' · ' + rec.a : '')) + '</span>'
+  d.dataset.name = main
+  d.innerHTML = '<span>' + mark(main, q) + '</span>'
+    + '<span class="al">' + esc(sub + (rec.a && sub !== rec.a ? ' · ' + rec.a : '')) + '</span>'
   return d
 }
 
@@ -259,10 +319,12 @@ function moveActive(d) {
 }
 
 function commit(name) {
-  if (!name) return
-  inputEl().value = name
+  const raw = String(name == null ? '' : name).trim()
+  if (!raw) return
+  const rec = resolveChip(raw)
+  inputEl().value = rec ? cityLabel(rec) : raw
   closePanel()
-  send()
+  send(rec ? rec.n : raw)
 }
 
 function buildCombo() {
@@ -300,20 +362,40 @@ $UD.connect()
 $UD.onConnected(() => {
   form = document.querySelector('#property-inspector')
   CITY = (typeof window !== 'undefined' && Array.isArray(window.CITY_INDEX)) ? window.CITY_INDEX.slice() : []
+  document.title = S.title
+  document.documentElement.lang = LANG === 'en' ? 'en' : (LANG === 'zh_HK' ? 'zh-Hant' : 'zh-CN')
   document.querySelector('.uspi-wrapper').classList.remove('hidden')
   t('lb-city', S.city); t('lb-unit', S.unit); t('lb-showcity', S.showCity)
   t('lb-bg', S.bg); t('lb-refresh', S.refresh); t('lb-detail', S.detail)
   t('lb-quick', S.quick)
   t('hint-city', S.hintCity); t('hint-refresh', S.hintRefresh)
 
+  // 下拉里的文案原来只有背景那一组跟着语言走，单位/显示/间隔三组一直写死中文
   const bg = document.querySelector('#bgMode')
   if (bg) {
     bg.options[0].textContent = S.bgAuto
     bg.options[1].textContent = S.bgPlain
     bg.options[2].textContent = S.bgOff
   }
+  const unit = document.querySelector('#unit')
+  if (unit) {
+    unit.options[0].textContent = S.unitC
+    unit.options[1].textContent = S.unitF
+  }
+  const showCity = document.querySelector('#showCity')
+  if (showCity) {
+    showCity.options[0].textContent = S.showOn
+    showCity.options[1].textContent = S.showOff
+  }
+  const refresh = document.querySelector('#refreshMin')
+  if (refresh) {
+    Array.from(refresh.options).forEach((o) => {
+      const n = parseInt(o.value, 10)
+      if (Number.isFinite(n)) o.textContent = S.refreshN(n)
+    })
+  }
 
-  buildButtons('cities', QUICK)
+  buildButtons('cities', quickNames())
   buildCombo()
 
   // 下拉：立即生效

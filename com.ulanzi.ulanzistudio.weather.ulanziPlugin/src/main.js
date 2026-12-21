@@ -10,6 +10,7 @@ import https from "node:https";
 import { normalizeLang, strings, condText, cityName } from "./i18n.mjs";
 import { svgPng, svgText } from "./render.mjs";
 import { lookupCity, toLocation } from "./cities.mjs";
+import { ctxKeyOf, readStore, writeStore, configFor, mergeCtx, normalizeParam } from "./config.mjs";
 
 const UUID = "com.ulanzi.ulanzistudio.weather";
 const WS_IP = process.argv[2] || "127.0.0.1";
@@ -29,7 +30,6 @@ const ROOT = pluginRoot(process.argv[1] || "");
 const CACHE_FILE = path.join(ROOT, "cache.json");
 const SETTINGS_FILE = path.join(ROOT, "settings.json");
 
-const DEFAULTS = { city: "北京", refreshMin: 15, unit: "c", showCity: true, bgMode: "auto" };
 const STR = strings(LANG);
 
 function readJson(file, fallback) {
@@ -40,10 +40,6 @@ function writeJson(file, obj) {
     console.log("[weather] write " + file + " failed: " + e.message);
   }
 }
-function config() {
-  return Object.assign({}, DEFAULTS, readJson(SETTINGS_FILE, {}));
-}
-
 let cooldownUntil = 0;
 
 // Open-Meteo 的 geocoding 主机同时有 A/AAAA 记录，本机 IPv6 不通；
@@ -138,19 +134,28 @@ async function loadWeather(cfg) {
   };
 }
 
-// ---------- 状态推送 ----------
-// 已激活的键（键面）与已连接的设置页（inspector）
-const activeCtx = new Set();
-const piCtxs = new Set();
-function ctxKey(m) { return [m.uuid, m.key, m.actionid].join("___"); }
-function parseCtx(k) { const [uuid, key, actionid] = k.split("___"); return { uuid, key, actionid }; }
+// ---------- 上下文 ----------
+// 每个键一份配置、一份天气、一个定时器；不再有「全局那一份」
+const activeCtx = new Set();     // 键面（有上下文的 key）
+const piCtxs = new Set();        // 设置页（连着 inspector 的 key）
+const ctxById = new Map();       // ctxKey -> {uuid,key,actionid}
+const weatherByCtx = new Map();  // ctxKey -> {w, at}
+const timers = new Map();        // ctxKey -> {id, ms}
+
+function rememberCtx(m) {
+  if (!m || !m.key) return null;
+  const k = ctxKeyOf(m);
+  ctxById.set(k, { uuid: m.uuid, key: m.key, actionid: m.actionid });
+  return k;
+}
 
 let last = null;
 async function renderAndPush(ctx, cfg) {
   let w;
   const cached = readJson(CACHE_FILE, null);
   const inCooldown = Date.now() < cooldownUntil;
-  if (inCooldown) {
+  // 测试开关：强制只走缓存，协议测试才能离线跑
+  if (process.env.YUI_WEATHER_OFFLINE === "1" || inCooldown) {
     // 限流冷却期内一律用缓存，避免把额度继续打爆
     w = cached
       ? Object.assign({}, cached, { offline: true })
@@ -167,9 +172,11 @@ async function renderAndPush(ctx, cfg) {
     }
   }
   last = w;
+  weatherByCtx.set(ctxKeyOf(ctx), { w, at: Date.now() });
   const data = w.temp === null ? svgText(STR.nodata, LANG) : svgPng(w, cfg, LANG);
   sendState(ctx, data);
-  pushDetail(w, cfg);
+  // 只回给这个键自己的设置页：广播会让每个设置页都显示最后一次编辑的城市
+  if (piCtxs.has(ctxKeyOf(ctx))) sendDetail(ctxKeyOf(ctx), w);
 }
 
 function sendState(ctx, data) {
@@ -179,19 +186,15 @@ function sendState(ctx, data) {
   });
 }
 
-// 细节推给设置页（高低温/湿度/体感/更新时间）
-function pushDetail(w, cfg) {
-  const payload = { weather: w, cfg: config(), lang: LANG, tz: w.tz };
-  // 只推给还活着的上下文；lastCtx 可能是早已关闭的键面，推它没有意义
-  const targets = new Set([...piCtxs, ...activeCtx]);
-  for (const k of targets) {
-    const c = parseCtx(k);
-    rawSend({
-      cmd: "sendToPropertyInspector",
-      uuid: c.uuid, key: c.key, actionid: c.actionid,
-      payload
-    });
-  }
+// 细节推给「这个键自己」的设置页（高低温/湿度/体感/更新时间）
+function sendDetail(k, w) {
+  const c = ctxById.get(k);
+  if (!c || !w) return;
+  rawSend({
+    cmd: "sendToPropertyInspector",
+    uuid: c.uuid, key: c.key, actionid: c.actionid,
+    payload: { weather: w, cfg: configFor(store, k), lang: LANG, tz: w.tz }
+  });
 }
 
 function rawSend(obj) {
@@ -201,32 +204,14 @@ function rawSend(obj) {
   }
 }
 
-// ---------- 设置归一化 ----------
-function normalizeParam(p) {
-  const out = {};
-  if (p.city !== undefined && p.city !== null && String(p.city).trim()) {
-    out.city = String(p.city).trim();
-  }
-  if (p.unit !== undefined) out.unit = p.unit === "f" ? "f" : "c";
-  if (p.showCity !== undefined) {
-    out.showCity = p.showCity === true || String(p.showCity) === "1" || String(p.showCity) === "true";
-  }
-  if (p.refreshMin !== undefined) {
-    const n = parseInt(p.refreshMin, 10);
-    if (Number.isFinite(n) && n > 0) out.refreshMin = Math.min(1440, n);
-  }
-  if (p.bgMode !== undefined) {
-    const v = String(p.bgMode);
-    if (v === "auto" || v === "plain" || v === "off") out.bgMode = v;
-  }
-  return out;
-}
-
 // ---------- WebSocket ----------
 let ws = null;
-let timer = null;
-let cfg = config();
-let lastCtx = null;
+// 配置按上下文分份；旧扁平文件由 readStore 搬进 legacy 当全局兜底
+let store = readStore(readJson(SETTINGS_FILE, null));
+
+function saveStore() {
+  writeJson(SETTINGS_FILE, writeStore(store));
+}
 
 function connect() {
   console.log("[weather] connect " + WS_URL + " as " + UUID);
@@ -244,15 +229,26 @@ function connect() {
   ws.on("error", (e) => console.log("[weather] ws error: " + e.message));
 }
 
-function restartTimer() {
-  if (timer) clearInterval(timer);
-  const min = Math.max(1, cfg.refreshMin || 15);
-  timer = setInterval(() => {
-    for (const k of Array.from(activeCtx)) {
-      renderAndPush(parseCtx(k), cfg);
-    }
-  }, min * 60 * 1000);
-  console.log("[weather] timer " + min + "min");
+// 每个键按自己的刷新间隔跑；改配置只重建那个键的定时器
+function ensureTimer(k, cfg) {
+  if (!k) return;
+  const ms = Math.max(1, Number(cfg.refreshMin) || 15) * 60 * 1000;
+  const cur = timers.get(k);
+  if (cur && cur.ms === ms) return;
+  if (cur) clearInterval(cur.id);
+  const id = setInterval(() => {
+    const c = ctxById.get(k);
+    if (c && activeCtx.has(k)) renderAndPush(c, configFor(store, k));
+  }, ms);
+  timers.set(k, { id, ms });
+  console.log("[weather] timer " + k + " " + Math.round(ms / 60000) + "min");
+}
+
+function dropTimer(k) {
+  const t = timers.get(k);
+  if (!t) return;
+  clearInterval(t.id);
+  timers.delete(k);
 }
 
 function onMessage(m) {
@@ -263,45 +259,63 @@ function onMessage(m) {
   if (cmd === "connected") { rawSend({ code: 0, cmd: "connected" }); return; }
   if (cmd === "init") return;
   if (cmd === "add" || cmd === "setactive") {
-    if (m.key) { activeCtx.add(ctxKey(m)); lastCtx = ctxKey(m); }
+    const k = rememberCtx(m);
+    if (k) { activeCtx.add(k); ensureTimer(k, configFor(store, k)); }
     if (!m.param || Object.keys(m.param).length === 0) {
-      rawSend({ cmd: "paramfromplugin", uuid: m.uuid, key: m.key, actionid: m.actionid, param: cfg });
+      rawSend({ cmd: "paramfromplugin", uuid: m.uuid, key: m.key, actionid: m.actionid, param: configFor(store, k) });
     }
-    renderAndPush(m, cfg);
+    renderAndPush(m, configFor(store, k));
     return;
   }
   if (cmd === "getSettings") {
-    if (m.key) piCtxs.add(ctxKey(m));
-    rawSend({ cmd: "didReceiveSettings", uuid: m.uuid, key: m.key, actionid: m.actionid, settings: cfg });
+    const k = rememberCtx(m);
+    if (k) piCtxs.add(k);
+    rawSend({ cmd: "didReceiveSettings", uuid: m.uuid, key: m.key, actionid: m.actionid, settings: configFor(store, k) });
+    // 设置页刚打开就该有内容，不用等下一次刷新
+    const hit = weatherByCtx.get(k);
+    if (hit && hit.w) sendDetail(k, hit.w);
     return;
   }
   if (cmd === "sendToPlugin") {
     const p = m.payload || {};
     if (p.action === "weatherDetail") {
-      if (m.key) { piCtxs.add(ctxKey(m)); activeCtx.add(ctxKey(m)); }
-      renderAndPush({ uuid: m.uuid, key: m.key, actionid: m.actionid }, cfg);
+      const k = rememberCtx(m);
+      if (k) { piCtxs.add(k); activeCtx.add(k); }
+      // 一分钟内算过的直接复用，避免每次切键都打一次接口
+      const hit = weatherByCtx.get(k);
+      if (hit && Date.now() - hit.at < 60000) sendDetail(k, hit.w);
+      else renderAndPush({ uuid: m.uuid, key: m.key, actionid: m.actionid }, configFor(store, k));
     }
     return;
   }
-  if (cmd === "paramfromplugin") {
-    if (m.key) piCtxs.add(ctxKey(m));
-  }
+  if (cmd === "paramfromplugin" && m.key) piCtxs.add(ctxKeyOf(m));
   if (cmd === "run" || cmd === "paramfromapp" || cmd === "paramfromplugin") {
-    if (m.key) { activeCtx.add(ctxKey(m)); lastCtx = ctxKey(m); }
+    const k = rememberCtx(m);
+    if (!k) return;
+    activeCtx.add(k);
     if (m.param && Object.keys(m.param).length) {
-      const patch = normalizeParam(m.param);
-      if (Object.keys(patch).length) {
-        cfg = Object.assign({}, cfg, patch);
-        writeJson(SETTINGS_FILE, cfg);
-        restartTimer();
-        console.log("[weather] cfg " + JSON.stringify(cfg));
+      const next = mergeCtx(store, k, normalizeParam(m.param));
+      if (next !== store) {
+        store = next;
+        saveStore();
+        console.log("[weather] cfg " + k + " " + JSON.stringify(configFor(store, k)));
       }
     }
-    renderAndPush(m, cfg);
+    ensureTimer(k, configFor(store, k));
+    renderAndPush(m, configFor(store, k));
     return;
   }
-  if (cmd === "clear") { return; }
+  // 键被移除：连定时器和缓存一起清掉，否则会在后台继续请求
+  if (cmd === "clear" || cmd === "remove") {
+    const k = m.key ? ctxKeyOf(m) : null;
+    if (k) {
+      dropTimer(k);
+      activeCtx.delete(k);
+      piCtxs.delete(k);
+      weatherByCtx.delete(k);
+    }
+    return;
+  }
 }
 
 connect();
-restartTimer();
