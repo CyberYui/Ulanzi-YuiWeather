@@ -1,0 +1,11 @@
+{
+  "Name": "Yui Weather",
+  "Overview": "Live-Wetter auf deinen Ulanzi-Tasten – ohne API-Schlüssel.",
+  "Description": "Ortsbezogenes Wetter für jede Ulanzi-Taste: Echtzeitdaten von Open-Meteo, 352 Städte offline, dauerhafter Cache pro Taste, wetterabhängige Themenhintergründe und eine Oberfläche in acht Sprachen.",
+  "Actions": [
+    {
+      "Name": "Wetter",
+      "Tooltip": "Live-Wetter anzeigen, Taste drücken zum Aktualisieren."
+    }
+  ]
+}

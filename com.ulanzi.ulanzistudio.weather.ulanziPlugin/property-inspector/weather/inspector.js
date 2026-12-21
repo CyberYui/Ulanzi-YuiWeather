@@ -15,7 +15,11 @@ const QUICK_BY_LANG = {
   // 日/韩界面没有对应的本地城市名数据，沿用英文写法（cityLabel 对非中文一律给英文名），
   // 至少不会在日文界面摆一排简中小城。
   ja: ['Tokyo', 'London', 'Paris', 'New York', 'Singapore', 'Seoul', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Hong Kong', 'Dubai'],
-  ko: ['Seoul', 'Tokyo', 'London', 'Paris', 'New York', 'Singapore', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Hong Kong', 'Dubai']
+  ko: ['Seoul', 'Tokyo', 'London', 'Paris', 'New York', 'Singapore', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Hong Kong', 'Dubai'],
+  // 德/西/葡界面同样按当地常见城市排序；城市表只存国际通用名称，cityLabel 统一用该名称显示。
+  de: ['Berlin', 'Hamburg', 'Paris', 'London', 'Amsterdam', 'Madrid', 'Barcelona', 'New York', 'Tokyo', 'Singapore', 'Sydney', 'Toronto', 'Dubai'],
+  pt: ['Lisbon', 'São Paulo', 'Rio de Janeiro', 'Madrid', 'Barcelona', 'Paris', 'Berlin', 'New York', 'Toronto', 'Tokyo', 'Sydney', 'Singapore', 'Dubai'],
+  es: ['Madrid', 'Barcelona', 'Buenos Aires', 'Bogotá', 'Lima', 'Santiago', 'Rio de Janeiro', 'New York', 'Los Angeles', 'San Francisco', 'Paris', 'Berlin', 'Tokyo']
 }
 function quickCities() { return QUICK_BY_LANG[LANG] || QUICK_BY_LANG.zh_CN }
 
@@ -101,15 +105,64 @@ const S_KO = {
   showOn: '표시 (날씨 · 도시)', showOff: '숨김 (날씨만)',
   refreshN: (n) => n + '분마다'
 };
+const S_DE = {
+  title: 'Wetter', city: 'Stadt', unit: 'Einheit', showCity: 'Stadt auf der Taste anzeigen', bg: 'Tastenhintergrund', refresh: 'Aktualisierungsintervall',
+  quick: 'Häufig verwendet', detail: 'Aktuelles Wetter', cond: 'Wetterlage', temp: 'Temperatur', feels: 'Gefühlt',
+  hi: 'Höchstwert', lo: 'Tiefstwert', hum: 'Luftfeuchtigkeit', place: 'Ort', src: 'Quelle', wind: 'Wind', precip: 'Niederschlag',
+  updated: 'Aktualisiert', offline: 'Offline-Cache', live: 'Open-Meteo',
+  hintCity: 'Stadtnamen eingeben (Chinesisch, Englisch oder Pinyin); leer lassen für die Standardstadt.',
+  hintRefresh: 'Daten von Open-Meteo – kostenlos, kein API-Schlüssel nötig.',
+  grpFrequent: 'HÄUFIG VERWENDET', grpAll: 'ALLE STÄDTE',
+  empty: 'Kein Treffer. Eigene Bezeichnung eingeben und Enter drücken, um online zu suchen.',
+  emptyBtn: 'Eigenen Namen verwenden',
+  saved: 'Gespeichert',
+  bgAuto: 'Automatisch (passend zum Wetter)', bgPlain: 'Schlicht (ohne Verzierung)', bgOff: 'Aus (einfarbig #14161a)',
+  unitC: 'Celsius °C', unitF: 'Fahrenheit °F', waiting: 'warte auf Daten',
+  showOn: 'Anzeigen (Wetter · Stadt)', showOff: 'Ausblenden (nur Wetter)',
+  refreshN: (n) => 'Alle ' + n + ' Min.'
+};
+const S_PT = {
+  title: 'Meteorologia', city: 'Cidade', unit: 'Unidade', showCity: 'Mostrar a cidade na tecla', bg: 'Fundo da tecla', refresh: 'Intervalo de atualização',
+  quick: 'Frequentes', detail: 'Tempo atual', cond: 'Condição', temp: 'Temperatura', feels: 'Sensação térmica',
+  hi: 'Máxima', lo: 'Mínima', hum: 'Humidade', place: 'Local', src: 'Fonte', wind: 'Vento', precip: 'Precipitação',
+  updated: 'Atualizado', offline: 'cache offline', live: 'Open-Meteo',
+  hintCity: 'Introduza o nome da cidade (chinês, inglês ou pinyin); deixe vazio para usar a cidade predefinida.',
+  hintRefresh: 'Dados da Open-Meteo — gratuitos, sem chave de API.',
+  grpFrequent: 'FREQUENTES', grpAll: 'TODAS AS CIDADES',
+  empty: 'Sem correspondência. Introduza um nome personalizado e prima Enter para o procurar online.',
+  emptyBtn: 'Usar nome personalizado',
+  saved: 'Guardado',
+  bgAuto: 'Automático (segue o tempo)', bgPlain: 'Plano (sem decoração)', bgOff: 'Desligado (sólido #14161a)',
+  unitC: 'Celsius °C', unitF: 'Fahrenheit °F', waiting: 'a aguardar dados',
+  showOn: 'Mostrar (tempo · cidade)', showOff: 'Ocultar (apenas tempo)',
+  refreshN: (n) => 'A cada ' + n + ' min'
+};
+const S_ES = {
+  title: 'Tiempo', city: 'Ciudad', unit: 'Unidad', showCity: 'Mostrar ciudad en la tecla', bg: 'Fondo de la tecla', refresh: 'Intervalo de actualización',
+  quick: 'Frecuentes', detail: 'Tiempo actual', cond: 'Condición', temp: 'Temperatura', feels: 'Sensación térmica',
+  hi: 'Máxima', lo: 'Mínima', hum: 'Humedad', place: 'Lugar', src: 'Fuente', wind: 'Viento', precip: 'Precipitación',
+  updated: 'Actualizado', offline: 'caché sin conexión', live: 'Open-Meteo',
+  hintCity: 'Escribe una ciudad (chino, inglés o pinyin); déjalo vacío para usar la predeterminada.',
+  hintRefresh: 'Datos de Open-Meteo: gratis y sin clave de API.',
+  grpFrequent: 'FRECUENTES', grpAll: 'TODAS LAS CIUDADES',
+  empty: 'Sin coincidencias. Escribe un nombre personalizado y pulsa Intro para buscarlo en línea.',
+  emptyBtn: 'Usar nombre personalizado',
+  saved: 'Guardado',
+  bgAuto: 'Automático (según el tiempo)', bgPlain: 'Plano (sin decoración)', bgOff: 'Desactivado (sólido #14161a)',
+  unitC: 'Celsius °C', unitF: 'Fahrenheit °F', waiting: 'esperando datos',
+  showOn: 'Mostrar (tiempo · ciudad)', showOff: 'Ocultar (solo tiempo)',
+  refreshN: (n) => 'Cada ' + n + ' min'
+};
 // 没收录的语言按英文走，别退回中文
-const S = LANG === 'zh_CN' ? S_CN : LANG === 'zh_HK' ? S_HK : LANG === 'ja' ? S_JA : LANG === 'ko' ? S_KO : S_EN;
+const S = LANG === 'zh_CN' ? S_CN : LANG === 'zh_HK' ? S_HK : LANG === 'ja' ? S_JA : LANG === 'ko' ? S_KO
+  : LANG === 'de' ? S_DE : LANG === 'pt' ? S_PT : LANG === 'es' ? S_ES : S_EN;
 
 function t(id, txt) { const el = document.querySelector('#' + id); if (el) el.textContent = txt }
 
 // 城市记录的主键是中文正式名（配置里也存这个），显示层再按界面语言换写法
 function cityLabel(rec) {
   if (!rec) return ''
-  // 中文界面用中文正式名；其余（含日/韩）用英文名 —— 表里没有日文名/韩文名
+  // 中文界面用中文正式名；其余七种界面用国际通用名（离线表的英文别名）
   if (LANG !== 'zh_CN' && LANG !== 'zh_HK' && rec.al && rec.al[0]) return rec.al[0]
   return rec.n
 }
@@ -142,7 +195,7 @@ function normalizeLang(raw) {
   if (s === 'zh-hk' || s === 'zh-tw' || s === 'zh-hant' || s === 'zh-mo') return 'zh_HK'
   if (s.indexOf('zh') === 0) return 'zh_CN'
   const base = s.split('-')[0]
-  if (base === 'en' || base === 'ja' || base === 'ko') return base
+  if (['en', 'de', 'ja', 'pt', 'es', 'ko'].indexOf(base) >= 0) return base
   return 'en'
 }
 
@@ -156,7 +209,7 @@ function hhmm(iso, tz) {
   try {
     const d = new Date(iso)
     if (isNaN(d.getTime())) return '--'
-    const locale = { en: 'en-US', ja: 'ja-JP', ko: 'ko-KR', zh_HK: 'zh-HK', zh_CN: 'zh-CN' }[LANG] || 'en-US'
+    const locale = { en: 'en-US', ja: 'ja-JP', ko: 'ko-KR', zh_HK: 'zh-HK', zh_CN: 'zh-CN', de: 'de-DE', pt: 'pt-PT', es: 'es-ES' }[LANG] || 'en-US'
     const zone = tz || ((LANG === 'zh_CN' || LANG === 'zh_HK') ? 'Asia/Shanghai' : 'UTC')
     return d.toLocaleTimeString(locale, {
       hour12: false, hour: '2-digit', minute: '2-digit', timeZone: zone
@@ -415,7 +468,7 @@ $UD.onConnected(() => {
   form = document.querySelector('#property-inspector')
   CITY = (typeof window !== 'undefined' && Array.isArray(window.CITY_INDEX)) ? window.CITY_INDEX.slice() : []
   document.title = S.title
-  document.documentElement.lang = { en: 'en', ja: 'ja', ko: 'ko', zh_HK: 'zh-Hant', zh_CN: 'zh-CN' }[LANG] || 'en'
+  document.documentElement.lang = { en: 'en', ja: 'ja', ko: 'ko', de: 'de', pt: 'pt-PT', es: 'es', zh_HK: 'zh-Hant', zh_CN: 'zh-CN' }[LANG] || 'en'
   document.querySelector('.uspi-wrapper').classList.remove('hidden')
   t('lb-city', S.city); t('lb-unit', S.unit); t('lb-showcity', S.showCity)
   t('lb-bg', S.bg); t('lb-refresh', S.refresh); t('lb-detail', S.detail)

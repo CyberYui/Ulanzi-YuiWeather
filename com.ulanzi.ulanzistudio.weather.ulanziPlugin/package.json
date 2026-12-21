@@ -1,9 +1,9 @@
 {
   "name": "com.ulanzi.ulanzistudio.weather",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "license": "MIT",
-  "description": "Ulanzi Deck weather plugin: keyless Open-Meteo, offline city table with pinyin search, five-language key face, per-key persistent cache, weather-themed backgrounds",
+  "description": "Ulanzi Deck weather plugin: keyless Open-Meteo, offline city table with pinyin search, eight-language key face, per-key persistent cache, adaptive label wrapping, weather-themed backgrounds",
   "main": "dist/app.js",
   "scripts": {
     "build": "node build.mjs",

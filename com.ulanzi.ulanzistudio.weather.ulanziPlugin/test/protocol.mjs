@@ -140,7 +140,15 @@ const decode = (m) => Buffer.from(String(m.param.statelist[0].data).split(",").p
 const lastState = (key, from) => states(from).reverse().find((m) => stKey(m) === key) || null;
 const face = (c, from) => { const m = lastState(typeof c === "string" ? c : c.key, from); return m ? decode(m) : ""; };
 const expectedLine = (c, lang) => condText(c.code, lang) + " · " + cityName(lookupCity(c.city), lang);
-const faceShows = (c, lang, from) => { const svg = face(c.key, from); return svg.includes(expectedLine(c, lang)); };
+// The label may be one line ("Clear · Beijing") or two lines chosen by the
+// adaptive layout; compare the visible text nodes, not raw SVG markup.
+const visibleText = (svg) => [...String(svg).matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+const svgShows = (svg, c, lang) => {
+  const lines = visibleText(svg).slice(1);
+  const flat = (s) => s.replace(/ · /g, " ");
+  return flat(lines.join(" ")).includes(flat(expectedLine(c, lang)));
+};
+const faceShows = (c, lang, from) => svgShows(face(c.key, from), c, lang);
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const writeJson = (file, obj) => fs.writeFileSync(file, JSON.stringify(obj, null, 2));
 const D = "___";
@@ -205,11 +213,11 @@ try {
   }
   ok(forecastReqs().length === reqBefore, "打开设置页复用新鲜缓存不应联网");
 
-  // ---- 五语切换：一次上报，所有键用各自缓存立即重画且不联网
-  for (const lang of ["zh_CN", "zh_HK", "ja", "ko", "en"]) {
+  // ---- 八语切换：一次上报，所有键用各自缓存立即重画且不联网
+  for (const lang of ["zh_CN", "zh_HK", "de", "es", "pt", "ja", "ko", "en"]) {
     const from = inbox.length;
     send(msgOf(K.K1, "sendToPlugin", { payload: { action: "weatherDetail", lang } }));
-    await waitFor(() => Object.values(keys).every((c) => lastState(c.key, from)) && face(K.K5, from).includes(expectedLine(K.K5, lang)), 2000, "语言切换 " + lang);
+    await waitFor(() => Object.values(keys).every((c) => lastState(c.key, from)) && svgShows(face(K.K5, from), K.K5, lang), 2000, "语言切换 " + lang);
     for (const c of Object.values(keys)) ok(faceShows(c, lang, from), lang + " 下 " + c.key + " 应显示「" + expectedLine(c, lang) + "」，实际：" + face(c.key, from).slice(-240));
     const dd = details(from).find((m) => m.key === K.K1.key && m.payload && m.payload.weather);
     ok(dd && dd.payload.weather.city === cityName(lookupCity(K.K1.city), lang) && dd.payload.weather.cond === condText(K.K1.code, lang), lang + " 下 K1 详情地名/天气应本地化：" + JSON.stringify(dd && dd.payload.weather));
@@ -276,7 +284,7 @@ try {
   await waitFor(() => new Set(states(resumeFrom).map(stKey)).size === 5, 400, "唤醒先用缓存重画全部 5 键");
   const cachedNow = states(resumeFrom);
   ok(cachedNow.every((m) => !decode(m).includes(strings("en").loading) && !decode(m).includes("NO DATA")), "唤醒后的第一轮重画必须来自缓存，不能是占位");
-  for (const c of [K.K1, K.K2, K.K3, K.K4, K.K5]) ok(cachedNow.some((m) => stKey(m) === c.key && decode(m).includes(expectedLine(c, "en"))), "唤醒缓存重画 " + c.key + " 应保持自己的城市");
+  for (const c of [K.K1, K.K2, K.K3, K.K4, K.K5]) ok(cachedNow.some((m) => stKey(m) === c.key && svgShows(decode(m), c, "en")), "唤醒缓存重画 " + c.key + " 应保持自己的城市");
   await waitFor(() => forecastReqs().length >= reqResume + 5, 2500, "唤醒后台刷新 5 个城市");
   mock.delay = 0;
   await waitFor(() => { const cc = readJson(CACHE).keys; return [K.K1, K.K2, K.K3, K.K4, K.K5].every((c) => cc[c.ctx] && cc[c.ctx].savedAt >= resumeStarted - 5); }, 3000, "等唤醒后的 5 个刷新全部成功落盘");

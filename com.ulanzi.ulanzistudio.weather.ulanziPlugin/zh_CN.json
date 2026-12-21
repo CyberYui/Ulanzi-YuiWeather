@@ -1,6 +1,7 @@
 {
   "Name": "Yui Weather",
-  "Description": "免 API key 的本地天气（Open-Meteo + 352 城市离线表），断网显示上次结果",
+  "Overview": "免 API key 的按键实时天气，断网也能看缓存。",
+  "Description": "每个 Ulanzi 按键都能显示自己城市的天气：Open-Meteo 实时数据、352 城离线表、按按键独立的持久缓存、随天气变化的主题背景，界面支持八种语言。",
   "Actions": [
     {
       "Name": "天气",

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { svgPng, svgText } from "../src/render.mjs";
+import { svgPng, svgText, layoutLabel } from "../src/render.mjs";
 import { normalizeLang, strings, condText, cityName, fmtTime } from "../src/i18n.mjs";
 import { lookupCity, listCities, cityCount, toLocation } from "../src/cities.mjs";
 
@@ -50,14 +50,35 @@ ok(sunGrad !== cloudGrad, "sunny and overcast gradients differ");
 ok(!sunGrad.includes("#2A2D33"), "sunny does not fall back to the neutral gradient");
 ok(decode(svgPng(Object.assign({}, W, { temp: -12 }), cfg, "zh_CN")).includes("-12°"), "negative temp renders");
 
-// 3. 多语（简中 / 繁中 / 英 / 日 / 韩）
+// 3. 多语（简中 / 繁中 / 英 / 德 / 西 / 葡 / 日 / 韩）
 ok(condText(0, "zh_CN") === "晴" && condText(0, "en") === "Clear" && condText(0, "zh_HK") === "晴", "condText trilingual");
 ok(condText(0, "ja") === "晴れ" && condText(2, "ja") === "くもり" && condText(3, "ja") === "曇り", "condText ja");
 ok(condText(0, "ko") === "맑음" && condText(2, "ko") === "구름 많음" && condText(3, "ko") === "흐림", "condText ko");
+ok(condText(0, "de") === "Klar" && condText(2, "de") === "Teils wolkig" && condText(3, "de") === "Bedeckt", "condText de");
+ok(condText(0, "es") === "Despejado" && condText(2, "es") === "Poco nublado" && condText(3, "es") === "Nublado", "condText es");
+ok(condText(0, "pt") === "Limpo" && condText(2, "pt") === "Parcialmente nublado" && condText(3, "pt") === "Encoberto", "condText pt");
 ok(condText(999, "ja") === strings("ja").unknown && condText(999, "ko") === strings("ko").unknown,
    "unknown code falls back per language");
 ok(strings("en").nodata === "NO DATA" && strings("zh_HK").nodata === "無資料", "strings fallback table");
 ok(strings("ja").nodata === "データなし" && strings("ko").nodata === "데이터 없음", "strings ja/ko");
+ok(strings("de").nodata === "KEINE DATEN" && strings("es").nodata === "SIN DATOS" && strings("pt").nodata === "SEM DADOS", "strings de/es/pt");
+for (const [lang, word] of [["de", "Teils wolkig"], ["es", "Poco nublado"], ["pt", "Parcialmente nublado"]]) {
+  const s = decode(svgPng(Object.assign({}, W, { city: cityName(toLocation(XN), lang), cond: condText(2, lang) }), cfg, lang));
+  ok(s.includes(word) && s.includes("Xining"), "key face localized for " + lang);
+}
+// Long Latin labels stay legible: two lines instead of shrinking to 12–14px.
+// A natural break keeps the condition whole when it fits at >= 20px; otherwise
+// the condition wraps by words and the city stays with the separator.
+const zhShort = layoutLabel("多云", "上海", 31, 244);
+ok(zhShort.lines.length === 1 && zhShort.fs === 31 && zhShort.lines[0] === "多云 · 上海", "short CJK label keeps one 31px line");
+const deLong = layoutLabel(condText(56, "de"), "Hamburg", 31, 244);
+ok(deLong.lines.length === 2 && deLong.fs >= 22 && deLong.lines[0] === "Gefrierender Niesel" && deLong.lines[1] === "Hamburg", "de long phrase uses two readable lines");
+const esLong = layoutLabel(condText(82, "es"), "Buenos Aires", 31, 244);
+ok(esLong.lines.length === 2 && esLong.fs >= 22 && esLong.lines[0] === "Chubascos fuertes" && esLong.lines[1] === "Buenos Aires", "es long phrase uses two readable lines");
+const ptLong = layoutLabel(condText(86, "pt"), "São Paulo", 31, 244);
+ok(ptLong.lines.length === 2 && ptLong.fs >= 22 && ptLong.fs <= 25 && (ptLong.lines.join(" ") === "Aguaceiros de neve fortes · São Paulo"), "pt longest phrase wraps by words and keeps the city separator");
+const ptSvg = decode(svgPng(Object.assign({}, W, { code: 86, cond: condText(86, "pt"), city: "São Paulo" }), cfg, "pt"));
+ok(ptSvg.includes('font-size="' + ptLong.fs + '"') && ptLong.lines.every((ln) => ptSvg.includes(">" + ln + "</text>")), "renderer emits both wrapped label lines");
 const enSvg = decode(svgPng(Object.assign({}, W, { city: cityName(XN, "en"), cond: condText(2, "en") }), cfg, "en"));
 ok(enSvg.includes("Xining"), "en key face shows English city name");
 ok(!enSvg.includes("多云"), "en key face has no Chinese condition");
@@ -88,8 +109,11 @@ ok(normalizeLang("en-US") === "en", "normalizeLang en-US");
 ok(normalizeLang("") === "zh_CN" && normalizeLang(undefined) === "zh_CN", "normalizeLang empty -> zh_CN");
 ok(normalizeLang("ja-JP") === "ja" && normalizeLang("ja_JP") === "ja", "normalizeLang ja-JP -> ja");
 ok(normalizeLang("ko-KR") === "ko", "normalizeLang ko-KR -> ko");
+ok(normalizeLang("de-DE") === "de" && normalizeLang("de_AT") === "de", "normalizeLang de-DE/de_AT -> de");
+ok(normalizeLang("es-ES") === "es" && normalizeLang("es_419") === "es", "normalizeLang es-ES/es_419 -> es");
+ok(normalizeLang("pt-PT") === "pt" && normalizeLang("pt-BR") === "pt", "normalizeLang pt-PT/pt-BR -> pt");
 // 没收录的语言按英文走，不能退回中文（插件上架海外社区）
-ok(normalizeLang("fr-FR") === "en" && normalizeLang("de") === "en", "normalizeLang unknown -> en");
+ok(normalizeLang("fr-FR") === "en" && normalizeLang("it-IT") === "en", "normalizeLang unknown -> en");
 
 // 7. 城市名与时间
 const hit = lookupCity("西宁");
@@ -99,8 +123,8 @@ ok(cityName(hit, "zh_CN") === "西宁", "cityName zh_CN");
 // al 必须带出去，否则 cityName(loc, "en") 拿不到英文名，英文界面键面照样是「西宁」
 ok(Array.isArray(toLocation(hit).al) && toLocation(hit).al[0] === "Xining", "toLocation keeps al");
 ok(cityName(toLocation(hit), "en") === "Xining", "cityName(toLocation(..), en) is English");
-ok(cityName(toLocation(hit), "ja") === "Xining" && cityName(toLocation(hit), "ko") === "Xining",
-   "cityName ja/ko use the English alias");
+ok(["en", "de", "es", "pt", "ja", "ko"].every((l) => cityName(toLocation(hit), l) === "Xining"),
+   "non-Chinese cityName uses the international alias");
 ok(toLocation(hit).name === "西宁" && toLocation(hit).admin === "青海" && Math.abs(toLocation(hit).lat - hit.lat) < 1e-9,
    "toLocation normalizes lookupCity result");
 ok(toLocation({ n: "西宁", a: "青海", lat: 36.6, lon: 101.7 }).name === "西宁"

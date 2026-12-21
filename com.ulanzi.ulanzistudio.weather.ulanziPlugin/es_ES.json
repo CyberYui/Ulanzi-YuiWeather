@@ -1,0 +1,11 @@
+{
+  "Name": "Yui Weather",
+  "Overview": "El tiempo en directo en tus teclas Ulanzi, sin clave de API.",
+  "Description": "Tiempo local para cada tecla de Ulanzi: datos en directo de Open-Meteo, 352 ciudades sin conexión, caché persistente por tecla, fondos temáticos según el tiempo y una interfaz en ocho idiomas.",
+  "Actions": [
+    {
+      "Name": "Tiempo",
+      "Tooltip": "Muestra el tiempo en directo; pulsa para actualizar."
+    }
+  ]
+}

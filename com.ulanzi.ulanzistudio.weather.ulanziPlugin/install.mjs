@@ -50,7 +50,8 @@ const base = args.includes("--sim")
   : defaultPluginsDir();
 const target = arg("--target", path.join(base, PLUGIN_DIR));
 
-const FILES = ["manifest.json", "package.json", "zh_CN.json", "en.json", "settings.json", "dist", "assets", "libs", "property-inspector"];
+// 八个 Ulanzi Studio 默认语言文件都必须进安装目录（文件名取自官方 SDK adaptLanguage 的输出）。
+const FILES = ["manifest.json", "package.json", "en.json", "zh_CN.json", "zh_HK.json", "ja_JP.json", "ko_KR.json", "de_DE.json", "es_ES.json", "pt_PT.json", "settings.json", "dist", "assets", "libs", "property-inspector"];
 
 // 装文件时把正在跑的插件进程一起换掉，Studio 并不会自动重新拉起它：
 // 旧进程读的还是已经被删掉的那份代码，界面上就是「改了没效果」。

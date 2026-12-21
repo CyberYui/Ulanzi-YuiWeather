@@ -117,8 +117,12 @@ async function locate(city, lang) {
   const hit = lookupCity(city);
   if (hit) return toLocation(hit);
   try {
+    // 只有中文界面向 geocoding 要中文名；其余七种界面统一取国际通用英文名，
+    // 与离线城市表 cityName() 的展示口径一致（原先日/韩/德等会拿到中文名）。
+    const uiLang = lang || LANG;
+    const placeLang = (uiLang === "zh_CN" || uiLang === "zh_HK") ? "zh" : "en";
     const u = "https://geocoding-api.open-meteo.com/v1/search?name="
-      + encodeURIComponent(city) + "&count=1&language=" + ((lang || LANG) === "en" ? "en" : "zh") + "&format=json";
+      + encodeURIComponent(city) + "&count=1&language=" + placeLang + "&format=json";
     const j = await getJSON(u);
     const r = j.results && j.results[0];
     if (r) return { lat: r.latitude, lon: r.longitude, name: r.name || city };

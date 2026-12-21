@@ -38,17 +38,33 @@ function crc32(buf) {
   return (c ^ -1) >>> 0;
 }
 
-// 递归收集文件，路径统一成 / 分隔
+// 只带运行时需要的文件：src、test、构建脚本、缓存与本机设置升级残留
+// 不进分发包，避免把开发/测试文件和旧配置一起交给用户。新增运行时目录
+// 或语言元数据文件时必须同步更新这里的白名单。
+const RUNTIME_FILES = [
+  "manifest.json", "package.json", "settings.json",
+  "en.json", "zh_CN.json", "zh_HK.json", "de_DE.json", "es_ES.json", "pt_PT.json", "ja_JP.json", "ko_KR.json",
+  "dist/app.js",
+];
+const RUNTIME_DIRS = ["assets", "libs", "property-inspector"];
 const entries = [];
-(function walk(abs, rel) {
+function collect(abs, rel) {
   for (const name of fs.readdirSync(abs).sort()) {
+    if (name.startsWith(".")) continue;
     const a = path.join(abs, name);
     const r = rel ? rel + "/" + name : name;
     const st = fs.statSync(a);
-    if (st.isDirectory()) walk(a, r);
-    else if (st.isFile()) entries.push({ abs: a, rel: r, size: st.size, mtime: st.mtime });
+    if (st.isDirectory()) collect(a, r);
+    else if (st.isFile() && !name.endsWith(".map")) entries.push({ abs: a, rel: r, size: st.size, mtime: st.mtime });
   }
-})(DIR, PLUGIN_ID);
+}
+for (const file of RUNTIME_FILES) {
+  const abs = path.join(DIR, file);
+  if (!fs.existsSync(abs)) { console.error("missing runtime file: " + file); process.exit(1); }
+  entries.push({ abs, rel: PLUGIN_ID + "/" + file, size: fs.statSync(abs).size, mtime: fs.statSync(abs).mtime });
+}
+for (const dir of RUNTIME_DIRS) collect(path.join(DIR, dir), PLUGIN_ID + "/" + dir);
+if (entries.some((e) => /(^|\/)(src|test|node_modules)\/|\.log$|cache\.json$/.test(e.rel))) throw new Error("development-only file leaked into package");
 
 const chunks = [];
 const central = [];

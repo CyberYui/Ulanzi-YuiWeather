@@ -1,7 +1,7 @@
 name: verify
 
 # 深度自检：比 ci.yml 多几道结构性检查 ——
-#   1) 五语键位 / 天气码覆盖是否齐平
+#   1) 八语键位 / 天气码覆盖是否齐平
 #   2) 产物 bundle 是否完整、体积是否异常、有没有调试残留
 #   3) root / plugin / manifest 三处版本号是否一致
 #   4) 仓库里有没有混进密钥
@@ -35,7 +35,7 @@ jobs:
       - name: Smoke tests
         run: node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/smoke.mjs
 
-      - name: 五语 / 城市表一致性
+      - name: 八语 / 城市表一致性
         run: node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/verify-i18n.mjs
 
       - name: 产物完整性与体积
@@ -58,11 +58,14 @@ jobs:
             echo "未发现疑似密钥。"
           fi
 
-      - name: 商店资源文案文件齐平
+      - name: 八语商店文案文件齐平
         run: |
-          for f in zh_CN.json en.json; do
-            test -f "com.ulanzi.ulanzistudio.weather.ulanziPlugin/$f" || { echo "缺少 $f"; exit 1; }
+          dir=com.ulanzi.ulanzistudio.weather.ulanziPlugin
+          base=$(jq -S 'keys' "$dir/en.json")
+          for f in zh_CN.json zh_HK.json de_DE.json es_ES.json pt_PT.json ja_JP.json ko_KR.json; do
+            test -f "$dir/$f" || { echo "缺少 $f"; exit 1; }
+            keys=$(jq -S 'keys' "$dir/$f")
+            if [ "$keys" != "$base" ]; then echo "$f 的顶层键与 en.json 不一致"; exit 1; fi
+            jq -e '(.Name | length > 0) and (.Description | length > 0) and (.Actions | length > 0)' "$dir/$f" >/dev/null || { echo "$f 缺少 Name/Description/Actions"; exit 1; }
           done
-          a=$(jq -S 'keys' com.ulanzi.ulanzistudio.weather.ulanziPlugin/zh_CN.json)
-          b=$(jq -S 'keys' com.ulanzi.ulanzistudio.weather.ulanziPlugin/en.json)
-          if [ "$a" != "$b" ]; then echo "zh_CN.json 与 en.json 的顶层键不一致"; exit 1; fi
+          echo "八语商店文案键位一致。"

@@ -1,0 +1,11 @@
+{
+  "Name": "Yui Weather",
+  "Overview": "Meteorologia em direto nas suas teclas Ulanzi — sem chave de API.",
+  "Description": "Meteorologia local em cada tecla Ulanzi: dados em tempo real da Open-Meteo, tabela offline de 352 cidades, cache persistente por tecla, fundos temáticos conforme o tempo e interface em oito idiomas.",
+  "Actions": [
+    {
+      "Name": "Meteorologia",
+      "Tooltip": "Mostra a meteorologia em direto; prima para atualizar."
+    }
+  ]
+}

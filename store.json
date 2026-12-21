@@ -1,16 +1,16 @@
 {
   "cover": "resources/cover.png",
   "screenshots": [
-    "resources/screenshots/keyface-sunny.png",
-    "resources/screenshots/keyface-rain.png",
-    "resources/screenshots/keyface-snow.png",
-    "resources/screenshots/keyface-storm.png",
-    "resources/screenshots/keyface-partly.png",
-    "resources/screenshots/keyface-overcast-en.png",
-    "resources/screenshots/keyface-offline.png",
-    "resources/screenshots/keyface-nodata.png"
+    "resources/readme/zh-CN/showcase.png",
+    "resources/readme/zh-HK/showcase.png",
+    "resources/readme/en/showcase.png",
+    "resources/readme/de/showcase.png",
+    "resources/readme/es/showcase.png",
+    "resources/readme/pt/showcase.png",
+    "resources/readme/ja/showcase.png",
+    "resources/readme/ko/showcase.png"
   ],
-  "longDescription": "Yui Weather 把天气直接放到 Ulanzi Deck 的键面上：一行显示城市、温度与天气，无需打开任何应用。\n\n数据来自 Open-Meteo（免费、无需 key），内置 352 个城市的离线经纬度表（中国 269 + 国际 83），设置页是支持中文 / 拼音 / 英文 / 首字母搜索的下拉框。每个键成功取数后把自己的城市快照计入本地缓存，取数失败、限流或系统睡眠唤醒时自动降级到该键自己的缓存并在设置页标注，不会因为一次网络抖动就显示空白，也不会把别的城市天气套到这个键。\n\n- 完全离线可用：城市定位走内置表，不依赖地理编码服务\n- 每键独立缓存：成功取数后按按键写入 cache.json，重启、切换语言或唤醒立刻显示自己的快照；断网只回退自己的数据\n- 限流保护：遇到 429 自动冷却 5 分钟，失败按退避间隔重试，恢复后自动刷新\n- 五语键面：简体中文 / 繁體中文 / English / 日本語 / 한국어，设置页同步切换\n- 天气主题背景：键面铺随天气变化的 256×256 暗色底图，夜间自动压暗，白字始终可读（可切纯色/关闭）\n- 设置页显示风速、降水量、体感温度与湿度",
+  "longDescription": "Yui Weather 把天气直接放到 Ulanzi Deck 的键面上：图标、温度、天气与城市一眼可读，无需打开任何应用。\n\n数据来自 Open-Meteo（免费、无需 API key），内置 352 个城市的离线经纬度表（中国 269 + 国际 83），设置页支持中文、拼音、英文、首字母与别名搜索。每个键保存自己的设置和独立快照：成功取数后按按键写入 cache.json（v2），重启、切换语言、断线重连或睡眠唤醒时先显示本键的快照，再按本键的刷新间隔更新；失败、限流或唤醒后只回退自己的缓存并在设置页标注，不会把别的城市天气套到这个键。\n\n- 八种界面语言：简体中文 / 繁體中文 / English / Deutsch / Español / Português / 日本語 / 한국어；键面天气、城市名、设置页、推荐城市与时刻格式随 Studio 语言切换\n- 八种语言各有独立 README、封面、介绍图与键面样张\n- 两行键面：天气主题 256×256 底图，夜间自动压暗；长天气短语在可读字号下自然折成两行\n- 设置页显示体感温度、湿度、风速、降水量与更新时间\n- 请求去重与省电：新鲜缓存不联网，同城多键共享请求，失败按退避重试，HTTP 429 遵守 Retry-After\n- 移除键时清理对应的定时器、重试与缓存",
   "deviceTypes": [
     "deck"
   ],
@@ -20,5 +20,5 @@
     "offline",
     "multilingual"
   ],
-  "version": "0.3.2"
+  "version": "0.4.0"
 }

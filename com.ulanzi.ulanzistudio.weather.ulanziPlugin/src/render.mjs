@@ -120,6 +120,45 @@ function fitFont(str, start, maxW) {
   return fs;
 }
 
+// Latin labels are much longer than CJK ones ("Parcialmente nublado · Lisboa").
+// Shrinking those to 12–14px makes the key face unreadable on a real deck, so
+// keep a single line only while it stays at least 22px; otherwise use two lines.
+// First try the natural break between condition and city, then wrap the
+// condition by words while keeping the city with its separator on line two.
+const WRAP_START = 25, WRAP_MIN = 18, SINGLE_MIN = 22;
+function wrapLabel(cond, city, fs, maxW) {
+  const tokens = cond.split(/\s+/).filter(Boolean);
+  if (city) tokens.push("\u00b7 " + city);
+  const lines = [];
+  let cur = "";
+  for (const token of tokens) {
+    const next = cur ? cur + " " + token : token;
+    if (estWidth(next, fs) <= maxW) { cur = next; continue; }
+    if (!cur || estWidth(token, fs) > maxW) return null;
+    lines.push(cur); cur = token;
+  }
+  if (cur) lines.push(cur);
+  return lines.length === 2 ? lines : null;
+}
+
+export function layoutLabel(cond, city, start, maxW) {
+  const single = cond + (city ? " \u00b7 " + city : "");
+  const fs = fitFont(single, start, maxW);
+  if (fs >= SINGLE_MIN) return { fs, lines: [single] };
+  if (city) {
+    for (let size = WRAP_START; size >= WRAP_MIN + 2; size--) {
+      if (estWidth(cond, size) <= maxW && estWidth(city, size) <= maxW) {
+        return { fs: size, lines: [cond, city] };
+      }
+    }
+  }
+  for (let size = WRAP_START; size >= WRAP_MIN; size--) {
+    const lines = wrapLabel(cond, city, size, maxW);
+    if (lines) return { fs: size, lines };
+  }
+  return { fs, lines: [single] };
+}
+
 export function svgPng(w, cfg, lang) {
   const S = 256;
   const cx = S / 2;
@@ -130,7 +169,7 @@ export function svgPng(w, cfg, lang) {
   const t = toUnit(w.temp, unit);
   const temp = t === null ? "--" : t + "\u00b0";
   const cond = w.cond || STR.nodata;
-  const line2 = cond + (showCity && w.city ? " \u00b7 " + w.city : "");
+  const label = layoutLabel(cond, showCity && w.city ? w.city : "", 31, 244);
   const kind = pictoKind(w.code);
   const mode = c.bgMode === "off" ? "off" : (c.bgMode === "plain" ? "plain" : "auto");
   const fb = BG_FALLBACK[kind] || BG_FALLBACK.none;
@@ -157,11 +196,16 @@ export function svgPng(w, cfg, lang) {
   const tempFs = fitFont(temp, 76, 132);
   out.push('<text x="250" y="136" text-anchor="end" font-size="' + tempFs + '"');
   out.push(' font-weight="bold" fill="#ffffff">' + esc(temp) + "</text>");
-  const l2Fs = fitFont(line2, 31, 244);
-  out.push('<text x="' + cx + '" y="196" text-anchor="middle" font-size="' + l2Fs + '"');
-  out.push(' font-weight="bold" fill="#f4f6f9">' + esc(line2) + "</text>");
+  // One line keeps the original optical position; two lines sit lower and use
+  // tighter leading. With an offline badge both lines move up slightly.
+  const two = label.lines.length > 1;
+  const ys = two ? (w.offline ? [180, 208] : [183, 212]) : [196];
+  label.lines.forEach((ln, i) => {
+    out.push('<text x="' + cx + '" y="' + ys[i] + '" text-anchor="middle" font-size="' + label.fs + '"');
+    out.push(' font-weight="bold" fill="#f4f6f9">' + esc(ln) + "</text>");
+  });
   if (w.offline) {
-    out.push('<text x="' + cx + '" y="228" text-anchor="middle" font-size="16"');
+    out.push('<text x="' + cx + '" y="' + (two ? 230 : 228) + '" text-anchor="middle" font-size="' + (two ? 13 : 16) + '"');
     out.push(' fill="#ffd9a0">' + esc(STR.offline) + "</text>");
   }
   out.push("</svg>");

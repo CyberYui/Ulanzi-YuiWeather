@@ -1,10 +1,11 @@
 {
   "Name": "Yui Weather",
-  "Description": "Keyless local weather (Open-Meteo + offline city table); cached value when offline",
+  "Overview": "Live weather on your Ulanzi keys — no API key required.",
+  "Description": "Keyless local weather on every Ulanzi key: current conditions from Open-Meteo, a 352-city offline table, per-key offline cache and weather-themed backgrounds in eight languages.",
   "Actions": [
     {
       "Name": "Weather",
-      "Tooltip": "Live weather, press to refresh"
+      "Tooltip": "Live weather · press to refresh"
     }
   ]
 }

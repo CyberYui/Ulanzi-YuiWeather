@@ -1,0 +1,11 @@
+{
+  "Name": "Yui Weather",
+  "Overview": "免 API key 的按鍵即時天氣，離線亦可查看快取。",
+  "Description": "每個 Ulanzi 按鍵都可顯示各自的城市天氣：Open-Meteo 即時資料、352 個城市的離線表、每個按鍵獨立的持久快取、隨天氣變化的主題背景，介面支援八種語言。",
+  "Actions": [
+    {
+      "Name": "天氣",
+      "Tooltip": "顯示即時天氣，按下按鍵重新整理"
+    }
+  ]
+}
