@@ -1,7 +1,7 @@
 name: verify
 
 # 深度自检：比 ci.yml 多几道结构性检查 ——
-#   1) 三语键位 / 天气码覆盖是否齐平
+#   1) 五语键位 / 天气码覆盖是否齐平
 #   2) 产物 bundle 是否完整、体积是否异常、有没有调试残留
 #   3) root / plugin / manifest 三处版本号是否一致
 #   4) 仓库里有没有混进密钥
@@ -35,7 +35,7 @@ jobs:
       - name: Smoke tests
         run: node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/smoke.mjs
 
-      - name: 三语 / 城市表一致性
+      - name: 五语 / 城市表一致性
         run: node com.ulanzi.ulanzistudio.weather.ulanziPlugin/test/verify-i18n.mjs
 
       - name: 产物完整性与体积
@@ -58,7 +58,7 @@ jobs:
             echo "未发现疑似密钥。"
           fi
 
-      - name: 三语资源文件齐平
+      - name: 商店资源文案文件齐平
         run: |
           for f in zh_CN.json en.json; do
             test -f "com.ulanzi.ulanzistudio.weather.ulanziPlugin/$f" || { echo "缺少 $f"; exit 1; }

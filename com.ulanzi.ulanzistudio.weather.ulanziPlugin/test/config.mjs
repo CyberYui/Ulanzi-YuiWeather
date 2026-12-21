@@ -70,5 +70,13 @@ ok(Object.keys(normalizeParam(null)).length === 0, "null 参数应得空对象")
 ok(K1 === "U1___K1___A1", "ctxKey 拼法变了: " + K1);
 ok(ctxKeyOf({ uuid: "U1", key: "K1", actionid: "A1" }) === K1, "ctxKeyOf 与 ctxKey 不一致");
 
+// 11. 上位机重复下发同一份参数（选中一键会补发两轮）不该产生新对象/写盘
+const repeated = mergeCtx(store, K1, { unit: "f", city: "北京" });
+ok(repeated === store, "值完全相同的重复 patch 应原样返回");
+ok(mergeCtx(empty, K1, { city: DEFAULTS.city, refreshMin: 15 }).keys[K1] === undefined, "与默认值相同的 patch 不该写成显式记录");
+ok(mergeCtx(legacy, K1, { city: "上海", unit: "f" }) === legacy, "与 legacy 有效值相同的 patch 不该写盘");
+const oneDifferent = mergeCtx(store, K1, { unit: "f", city: "上海" });
+ok(oneDifferent !== store && configFor(oneDifferent, K1).city === "上海", "有字段真的变了应产生新对象");
+
 console.log("config: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

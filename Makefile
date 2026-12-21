@@ -15,8 +15,7 @@ build:
 	node $(PLUGIN_ID)/build.mjs
 
 test:
-	node $(PLUGIN_ID)/gen-backgrounds.mjs
-	node $(PLUGIN_ID)/test/smoke.mjs
+	npm --prefix $(PLUGIN_ID) test
 
 install:
 	node $(PLUGIN_ID)/install.mjs

@@ -62,7 +62,12 @@ export function mergeCtx(store, ctx, patch) {
   const s = store || { version: 2, keys: {}, legacy: {} };
   if (!ctx || !Object.keys(p).length) return s;
   const keys = Object.assign({}, s.keys);
-  keys[ctx] = Object.assign({}, keys[ctx], p);
+  const before = keys[ctx] || {};
+  const current = Object.assign({}, DEFAULTS, s.legacy || {}, before);
+  // 上位机常把同一份参数重复发几遍（选中一个键就会补发两轮）。
+  // 值没变就原样返回，调用方据此跳过写盘和重绘。
+  if (Object.keys(p).every((f) => current[f] === p[f])) return s;
+  keys[ctx] = Object.assign({}, before, p);
   return { version: 2, keys, legacy: s.legacy || {} };
 }
 

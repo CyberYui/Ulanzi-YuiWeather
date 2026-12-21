@@ -1,4 +1,4 @@
-// 三语一致性 + 城市表规模 + 语言归一（不连网，不需要模拟器）
+// 五语一致性 + 城市表规模 + 语言归一（不连网，不需要模拟器）
 // 运行：node test/verify-i18n.mjs
 import fs from "node:fs";
 import path from "node:path";

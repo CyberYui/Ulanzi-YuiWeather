@@ -476,16 +476,5 @@ $UD.onSendToPropertyInspector((j) => {
   if (j && j.payload) renderDetail(j.payload)
 })
 
-// 界面语言是 Studio 的全局设置。Studio 换语言时不一定会重建设置页，
-// 而本页的文案/常用城市/城市名都是在加载时按 LANG 定好的，不重载就一直是旧语言。
-// 这里盯一下 Utils.getLanguage()，变了就重载自己（重载后 LANG 会重新计算）。
-if (typeof Utils !== 'undefined' && Utils.getLanguage) {
-  setInterval(() => {
-    let now = ''
-    try { now = normalizeLang(Utils.getLanguage()) } catch (e) { now = '' }
-    if (now && now !== LANG) {
-      console.log('[weather-inspector] language ' + LANG + ' -> ' + now + ', reload')
-      location.reload()
-    }
-  }, 1500)
-}
+// 界面语言在加载时由 Utils.getLanguage() 定下。Studio 切换语言会整个退出并重启，
+// 设置页随之重建；不要在页面里自行 reload（重载循环会把设置页刷成空白）。

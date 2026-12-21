@@ -50,7 +50,7 @@ ok(sunGrad !== cloudGrad, "sunny and overcast gradients differ");
 ok(!sunGrad.includes("#2A2D33"), "sunny does not fall back to the neutral gradient");
 ok(decode(svgPng(Object.assign({}, W, { temp: -12 }), cfg, "zh_CN")).includes("-12°"), "negative temp renders");
 
-// 3. 三语
+// 3. 多语（简中 / 繁中 / 英 / 日 / 韩）
 ok(condText(0, "zh_CN") === "晴" && condText(0, "en") === "Clear" && condText(0, "zh_HK") === "晴", "condText trilingual");
 ok(condText(0, "ja") === "晴れ" && condText(2, "ja") === "くもり" && condText(3, "ja") === "曇り", "condText ja");
 ok(condText(0, "ko") === "맑음" && condText(2, "ko") === "구름 많음" && condText(3, "ko") === "흐림", "condText ko");

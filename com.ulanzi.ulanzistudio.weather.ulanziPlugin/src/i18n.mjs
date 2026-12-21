@@ -20,11 +20,11 @@ export function normalizeLang(raw) {
 }
 
 const T = {
-  zh_CN: { offline: "离线", nodata: "无数据", updated: "更新", feels: "体感", unknown: "未知", live: "Open-Meteo" },
-  en:    { offline: "OFFLINE", nodata: "NO DATA", updated: "UPD", feels: "FEELS", unknown: "Unknown", live: "Open-Meteo" },
-  zh_HK: { offline: "離線", nodata: "無資料", updated: "更新", feels: "體感", unknown: "未知", live: "Open-Meteo" },
-  ja:    { offline: "オフライン", nodata: "データなし", updated: "更新", feels: "体感", unknown: "不明", live: "Open-Meteo" },
-  ko:    { offline: "오프라인", nodata: "데이터 없음", updated: "업데이트", feels: "체감", unknown: "알 수 없음", live: "Open-Meteo" }
+  zh_CN: { offline: "离线", nodata: "无数据", loading: "加载中", updated: "更新", feels: "体感", unknown: "未知", live: "Open-Meteo" },
+  en:    { offline: "OFFLINE", nodata: "NO DATA", loading: "LOADING", updated: "UPD", feels: "FEELS", unknown: "Unknown", live: "Open-Meteo" },
+  zh_HK: { offline: "離線", nodata: "無資料", loading: "載入中", updated: "更新", feels: "體感", unknown: "未知", live: "Open-Meteo" },
+  ja:    { offline: "オフライン", nodata: "データなし", loading: "読み込み中", updated: "更新", feels: "体感", unknown: "不明", live: "Open-Meteo" },
+  ko:    { offline: "오프라인", nodata: "데이터 없음", loading: "불러오는 중", updated: "업데이트", feels: "체감", unknown: "알 수 없음", live: "Open-Meteo" }
 };
 
 export function strings(lang) { return T[lang] || T.en; }

@@ -18,7 +18,7 @@
   ],
   "Author": "Hirasawa_Yui",
   "Name": "Yui Weather",
-  "Description": "Keyless local weather: Open-Meteo + 352-city offline table with pinyin search, offline cache, trilingual key face, weather-themed backgrounds",
+  "Description": "Keyless local weather: Open-Meteo + 352-city offline table with pinyin search, per-key offline cache, five-language key face, weather-themed backgrounds",
   "Icon": "assets/icons/pluginIcon.png",
   "Version": "0.3.2",
   "Category": "Weather",
