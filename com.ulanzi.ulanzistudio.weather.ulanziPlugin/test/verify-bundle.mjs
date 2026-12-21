@@ -31,7 +31,8 @@ if (fs.existsSync(BUNDLE)) {
 
   ok(src.indexOf("sourceMappingURL") < 0, "bundle 里残留了 sourceMappingURL");
   ok(src.indexOf("TODO") < 0 && src.indexOf("FIXME") < 0, "bundle 里残留了 TODO/FIXME");
-  ok(/connect\(\);\s*restartTimer\(\);\s*$/.test(src), "bundle 结尾没有 connect(); restartTimer();");
+  // 刷新定时器已按上下文拆成 ensureTimer(k)，进程末尾只需要 connect() 建立连接
+  ok(/connect\(\);\s*$/.test(src), "bundle 结尾没有 connect();");
 }
 
 // 设置页是独立文件，不进 bundle

@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,32 @@ const target = arg("--target", path.join(base, PLUGIN_DIR));
 
 const FILES = ["manifest.json", "package.json", "zh_CN.json", "en.json", "settings.json", "dist", "assets", "libs", "property-inspector"];
 
+// 装文件时把正在跑的插件进程一起换掉，Studio 并不会自动重新拉起它：
+// 旧进程读的还是已经被删掉的那份代码，界面上就是「改了没效果」。
+// 这里只做提示，不去结束别人的进程。
+function runningPluginPids(dir) {
+  if (process.platform !== "win32") return [];
+  const key = dir.toLowerCase().replace(/\\/g, "/");
+  try {
+    const out = execFileSync(
+      "powershell",
+      ["-NoProfile", "-NonInteractive", "-Command",
+        "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | ForEach-Object { \"$($_.ProcessId)|$($_.CommandLine)\" }"],
+      { encoding: "utf8", timeout: 8000, windowsHide: true }
+    );
+    const pids = [];
+    for (const line of String(out).split(/\r?\n/)) {
+      const i = line.indexOf("|");
+      if (i <= 0) continue;
+      const cmd = line.slice(i + 1).toLowerCase().replace(/\\/g, "/");
+      if (cmd.includes(key)) pids.push(line.slice(0, i));
+    }
+    return pids;
+  } catch {
+    return [];
+  }
+}
+
 // 保留已有的设置与缓存
 const keep = {};
 for (const f of ["settings.json", "cache.json"]) {
@@ -77,4 +104,13 @@ for (const [f, c] of Object.entries(keep)) {
   fs.writeFileSync(path.join(target, f), c);
 }
 console.log("installed " + copied + " items -> " + target);
+
+const running = runningPluginPids(target);
+if (running.length) {
+  console.log("");
+  console.log("注意：检测到插件进程仍在运行（pid " + running.join(", ") + "）。");
+  console.log("      它读的是旧代码，必须**完全退出 Ulanzi Studio 再重新打开**才会加载新版本。");
+} else {
+  console.log("提示：如果 Ulanzi Studio 正在运行，请完全退出再打开——Studio 不会自动加载被替换的插件文件。");
+}
 console.log("main service: node " + path.join(target, "dist", "app.js") + " 127.0.0.1 3906 zh_CN");

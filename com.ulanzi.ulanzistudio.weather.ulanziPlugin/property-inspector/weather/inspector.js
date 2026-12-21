@@ -122,6 +122,14 @@ function hhmm(iso, tz) {
   } catch (e) { return '--' }
 }
 
+// 主服务推来的 w.city 可能是中文正式名（也可能是接口给的当地名）；
+// 先反查回记录再按界面语言显示，反查不到就原样显示，不丢信息。
+function placeLabel(city) {
+  if (!city) return '--'
+  const rec = resolveChip(city)
+  return rec ? cityLabel(rec) : city
+}
+
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -157,7 +165,7 @@ function renderDetail(payload) {
     cell(S.hum, (w.hum === null || w.hum === undefined) ? '--' : w.hum + '%', false),
     cell(S.wind, (w.wind === null || w.wind === undefined) ? '--' : Math.round(w.wind) + ' km/h', false),
     cell(S.precip, (w.precip === null || w.precip === undefined) ? '--' : String(Math.round(w.precip)) + ' mm', false),
-    cell(S.place, w.city || '--', false),
+    cell(S.place, placeLabel(w.city), false),
     cell(S.src, w.offline ? S.offline : S.live, false).replace('class="v"', 'class="v' + (w.offline ? ' warn' : '') + '"'),
     cell(S.updated, hhmm(w.at, tz) + (w.offline ? ' · ' + S.offline : ''), true, true)
   ]
@@ -351,7 +359,9 @@ function buildButtons(boxId, names) {
   names.forEach((name) => {
     const b = document.createElement('button')
     b.type = 'button'
-    b.textContent = name
+    // 按钮文字按界面语言显示（英文界面显示 New York 而不是「纽约」），
+    // 点下去仍然走正式名：commit 会反查回 rec.n 再写进配置。
+    b.textContent = cityLabel(resolveChip(name) || { n: name })
     b.addEventListener('click', () => commit(name))
     box.appendChild(b)
   })
@@ -411,7 +421,7 @@ $UD.onConnected(() => {
   // 主动拉一次已保存的配置
   $UD.getSettings()
   // 请主服务把当前天气详情推过来（模拟器/Studio 都会透传 sendToPlugin）
-  $UD.sendToPlugin({ action: 'weatherDetail' })
+  $UD.sendToPlugin({ action: 'weatherDetail', lang: LANG })
 })
 
 $UD.onAdd((j) => { if (j && j.param) applyParam(j.param) })

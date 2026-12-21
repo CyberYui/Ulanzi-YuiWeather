@@ -1,7 +1,9 @@
 // 协议层测试：起一个假 Studio（WebSocket 服务端）把 dist/app.js 拉起来，
-// 断言两件事：
+// 断言四件事：
 //   ① 配置按「键上下文」分份，A 键改城市不会影响 B 键
 //   ② 天气详情只推给本键的设置页，不再广播
+//   ③ 设置页上报的界面语言能切换键面城市名的写法（中文界面「北京」/ 英文界面「Beijing」）
+//   ④ 断线重连（模拟休眠唤醒）后，各键按自己的配置自动重画，不用手动点按键
 // 全程 YUI_WEATHER_OFFLINE=1 强制走缓存，不连网。
 // 运行：node test/protocol.mjs   （会先跑一次 build，确保测的是当前源码）
 import fs from "node:fs";
@@ -37,10 +39,12 @@ fs.writeFileSync(SETTINGS, JSON.stringify({ city: "上海", unit: "f", refreshMi
 
 const inbox = [];
 let sock = null;
+let connections = 0;
 const wss = new WebSocketServer({ port: PORT });
 const connected = new Promise((resolve) => {
   wss.on("connection", (s) => {
     sock = s;
+    connections++;
     s.on("message", (b) => { try { inbox.push(JSON.parse(b.toString())); } catch (e) { /* 坏帧忽略 */ } });
     resolve();
   });
@@ -128,6 +132,33 @@ try {
   ok(onDisk.legacy && onDisk.legacy.city === "上海", "升级后 legacy 丢了全局城市");
   const keys = Object.keys(onDisk.keys || {});
   ok(keys.some((k) => k.indexOf("K1") >= 0) && keys.some((k) => k.indexOf("K2") >= 0), "分键配置没落盘: " + keys.join(","));
+
+  // 7. 设置页上报界面语言：同一个键，中文界面显示「北京」，英文界面显示「Beijing」
+  //    （Bug：英文界面里常用城市与详情里的城市名还是中文）
+  async function detailCity(uuid, key, actionid, lang, label) {
+    const from = inbox.length;
+    send({ cmd: "sendToPlugin", uuid, key, actionid, payload: { action: "weatherDetail", lang } });
+    await waitFor(
+      () => inbox.slice(from).some((m) => m.cmd === "sendToPropertyInspector" && m.key === key && m.payload && m.payload.weather),
+      5000, label);
+    const hit = inbox.slice(from).reverse().find((m) => m.cmd === "sendToPropertyInspector" && m.key === key && m.payload && m.payload.weather);
+    return hit.payload.weather.city;
+  }
+  const zh = await detailCity("U1", "K1", "A1", "zh_CN", "K1 detail zh_CN");
+  ok(zh === "北京", "中文界面下 K1 的城市名不是「北京」: " + zh);
+  const en = await detailCity("U1", "K1", "A1", "en", "K1 detail en");
+  ok(en === "Beijing", "英文界面下 K1 的城市名不是「Beijing」: " + en);
+  // 再切回中文：确认不是「切一次就锁死」
+  const zh2 = await detailCity("U1", "K1", "A1", "zh_CN", "K1 detail zh_CN again");
+  ok(zh2 === "北京", "再切回中文后 K1 的城市名不是「北京」: " + zh2);
+
+  // 8. 断线重连（休眠唤醒/网络抖动）：各键应按自己的配置自动重画，不用手动点按键
+  const statesBefore = inbox.filter((m) => m.cmd === "state").length;
+  try { sock.close(); } catch (e) { /* 已关闭 */ }
+  await waitFor(() => connections >= 2, 8000, "插件没有自动重连");
+  await waitFor(() => inbox.filter((m) => m.cmd === "state").length > statesBefore, 6000, "重连后没有自动重画");
+  const replayed = inbox.slice(inbox.map((m) => m.cmd).lastIndexOf("state")).length;
+  ok(replayed > 0, "重连后没有补发键面状态");
 } catch (e) {
   fail++;
   console.log("ERROR: " + e.message);

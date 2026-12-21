@@ -89,12 +89,12 @@ function getJSON(url) {
 
 // 离线城市表优先：内置常用国内外城市，不依赖 geocoding 域名可达。
 // 表里没有的城市才回退到 geocoding（失败则由上层回退缓存）。
-async function locate(city) {
+async function locate(city, lang) {
   const hit = lookupCity(city);
   if (hit) return toLocation(hit);
   try {
     const u = "https://geocoding-api.open-meteo.com/v1/search?name="
-      + encodeURIComponent(city) + "&count=1&language=" + (LANG === "en" ? "en" : "zh") + "&format=json";
+      + encodeURIComponent(city) + "&count=1&language=" + ((lang || LANG) === "en" ? "en" : "zh") + "&format=json";
     const j = await getJSON(u);
     const r = j.results && j.results[0];
     if (r) return { lat: r.latitude, lon: r.longitude, name: r.name || city };
@@ -104,8 +104,8 @@ async function locate(city) {
   throw new Error("city not found: " + city);
 }
 
-async function loadWeather(cfg) {
-  const loc = await locate(cfg.city);
+async function loadWeather(cfg, lang) {
+  const loc = await locate(cfg.city, lang);
   const u = "https://api.open-meteo.com/v1/forecast?latitude=" + loc.lat
     + "&longitude=" + loc.lon
     + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation"
@@ -123,10 +123,10 @@ async function loadWeather(cfg) {
     wind: c.wind_speed_10m ?? null,
     precip: c.precipitation ?? null,
     code: c.weather_code ?? -1,
-    cond: condText(c.weather_code, LANG),
+    cond: condText(c.weather_code, lang || LANG),
     hi: hi === null || hi === undefined ? null : Math.round(hi),
     lo: lo === null || lo === undefined ? null : Math.round(lo),
-    city: cityName(loc, LANG),
+    city: cityName(loc, lang || LANG),
     isDay: c.is_day === 1,
     tz: j.timezone || null,
     at: new Date().toISOString(),
@@ -140,40 +140,44 @@ const activeCtx = new Set();     // 键面（有上下文的 key）
 const piCtxs = new Set();        // 设置页（连着 inspector 的 key）
 const ctxById = new Map();       // ctxKey -> {uuid,key,actionid}
 const weatherByCtx = new Map();  // ctxKey -> {w, at}
+const langByCtx = new Map();     // ctxKey -> 设置页上报的界面语言
 const timers = new Map();        // ctxKey -> {id, ms}
 
 function rememberCtx(m) {
   if (!m || !m.key) return null;
   const k = ctxKeyOf(m);
   ctxById.set(k, { uuid: m.uuid, key: m.key, actionid: m.actionid });
+  if (!langByCtx.has(k)) langByCtx.set(k, LANG);
   return k;
 }
 
 let last = null;
-async function renderAndPush(ctx, cfg) {
+async function renderAndPush(ctx, cfg, lang) {
+  const L2 = lang || LANG;
   let w;
   const cached = readJson(CACHE_FILE, null);
   const inCooldown = Date.now() < cooldownUntil;
   // 测试开关：强制只走缓存，协议测试才能离线跑
   if (process.env.YUI_WEATHER_OFFLINE === "1" || inCooldown) {
     // 限流冷却期内一律用缓存，避免把额度继续打爆
+    // 城市名按这个键的界面语言给，缓存是别的语言画的也不能照搬
     w = cached
-      ? Object.assign({}, cached, { offline: true })
-      : { temp: null, cond: STR.nodata, at: new Date().toISOString(), offline: true, city: cfg.city };
+      ? Object.assign({}, cached, { offline: true, city: cityName(lookupCity(cfg.city) || { n: cfg.city }, L2) })
+      : { temp: null, cond: STR.nodata, at: new Date().toISOString(), offline: true, city: cityName(lookupCity(cfg.city) || { n: cfg.city }, L2) };
   } else {
     try {
-      w = await loadWeather(cfg);
+      w = await loadWeather(cfg, L2);
       writeJson(CACHE_FILE, w);
     } catch (e) {
       console.log("[weather] fetch failed: " + e.message + " -> cache");
       const c = readJson(CACHE_FILE, null);
       w = c ? Object.assign({}, c, { offline: true })
-            : { temp: null, cond: STR.nodata, at: new Date().toISOString(), offline: true, city: cfg.city };
+            : { temp: null, cond: STR.nodata, at: new Date().toISOString(), offline: true, city: cityName(lookupCity(cfg.city) || { n: cfg.city }, L2) };
     }
   }
   last = w;
   weatherByCtx.set(ctxKeyOf(ctx), { w, at: Date.now() });
-  const data = w.temp === null ? svgText(STR.nodata, LANG) : svgPng(w, cfg, LANG);
+  const data = w.temp === null ? svgText(STR.nodata, L2) : svgPng(w, cfg, L2);
   sendState(ctx, data);
   // 只回给这个键自己的设置页：广播会让每个设置页都显示最后一次编辑的城市
   if (piCtxs.has(ctxKeyOf(ctx))) sendDetail(ctxKeyOf(ctx), w);
@@ -193,7 +197,7 @@ function sendDetail(k, w) {
   rawSend({
     cmd: "sendToPropertyInspector",
     uuid: c.uuid, key: c.key, actionid: c.actionid,
-    payload: { weather: w, cfg: configFor(store, k), lang: LANG, tz: w.tz }
+    payload: { weather: w, cfg: configFor(store, k), lang: langByCtx.get(k) || LANG, tz: w.tz }
   });
 }
 
@@ -216,14 +220,26 @@ function saveStore() {
 function connect() {
   console.log("[weather] connect " + WS_URL + " as " + UUID);
   ws = new WebSocket(WS_URL);
-  ws.on("open", () => rawSend({ code: 0, cmd: "connected", uuid: UUID }));
+  ws.on("open", () => {
+    rawSend({ code: 0, cmd: "connected", uuid: UUID });
+    // 休眠唤醒/掉线重连后 Studio 不一定重发 add：先按每个键自己的配置重画一次，
+    // 用缓存先顶住，用户不用逐个按键去点。
+    for (const k of activeCtx) {
+      const c = ctxById.get(k);
+      if (c) renderAndPush(c, configFor(store, k), langByCtx.get(k));
+    }
+  });
   ws.on("message", (buf) => {
     let m;
     try { m = JSON.parse(buf.toString()); } catch (e) {
       console.log("[weather] bad frame: " + e.message);
       return;
     }
-    onMessage(m);
+    try {
+      onMessage(m);
+    } catch (e) {
+      console.log("[weather] handle " + cmd + " failed: " + e.message);
+    }
   });
   ws.on("close", () => { console.log("[weather] closed, reconnect"); setTimeout(connect, 1500); });
   ws.on("error", (e) => console.log("[weather] ws error: " + e.message));
@@ -238,7 +254,7 @@ function ensureTimer(k, cfg) {
   if (cur) clearInterval(cur.id);
   const id = setInterval(() => {
     const c = ctxById.get(k);
-    if (c && activeCtx.has(k)) renderAndPush(c, configFor(store, k));
+    if (c && activeCtx.has(k)) renderAndPush(c, configFor(store, k), langByCtx.get(k));
   }, ms);
   timers.set(k, { id, ms });
   console.log("[weather] timer " + k + " " + Math.round(ms / 60000) + "min");
@@ -264,7 +280,7 @@ function onMessage(m) {
     if (!m.param || Object.keys(m.param).length === 0) {
       rawSend({ cmd: "paramfromplugin", uuid: m.uuid, key: m.key, actionid: m.actionid, param: configFor(store, k) });
     }
-    renderAndPush(m, configFor(store, k));
+    renderAndPush(m, configFor(store, k), langByCtx.get(k));
     return;
   }
   if (cmd === "getSettings") {
@@ -279,12 +295,18 @@ function onMessage(m) {
   if (cmd === "sendToPlugin") {
     const p = m.payload || {};
     if (p.action === "weatherDetail") {
+      const ctx = { uuid: m.uuid, key: m.key, actionid: m.actionid };
       const k = rememberCtx(m);
-      if (k) { piCtxs.add(k); activeCtx.add(k); }
+      // 设置页会把 Studio 的界面语言带上来。插件进程的 argv 语言不保证跟着界面走，
+      // 键面上的城市名必须按界面语言画，否则英文界面里还是「新加坡」。
+      const lg = (p && p.lang) || LANG;
+      const changed = k ? langByCtx.get(k) !== lg : false;
+      if (k) { piCtxs.add(k); activeCtx.add(k); langByCtx.set(k, lg); }
+      if (changed) { renderAndPush(ctx, configFor(store, k), lg); return; }
       // 一分钟内算过的直接复用，避免每次切键都打一次接口
       const hit = weatherByCtx.get(k);
-      if (hit && Date.now() - hit.at < 60000) sendDetail(k, hit.w);
-      else renderAndPush({ uuid: m.uuid, key: m.key, actionid: m.actionid }, configFor(store, k));
+      if (hit && hit.w && Date.now() - hit.at < 60000) sendDetail(k, hit.w);
+      else renderAndPush(ctx, configFor(store, k), lg);
     }
     return;
   }
@@ -317,5 +339,21 @@ function onMessage(m) {
     return;
   }
 }
+
+// 休眠唤醒检测：系统睡眠期间定时器会停摆，唤醒后第一个 tick 会出现一个远大于 5 秒的间隔。
+// 这时按每个键自己的配置重画一次（先用缓存顶住，再走一次联网刷新），
+// 否则要等下一个刷新周期才更新，用户看到的就是「所有键都停在同一个城市」。
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  const gap = now - lastTick;
+  lastTick = now;
+  if (gap < 20000) return;
+  console.log("[weather] resume after " + Math.round(gap / 1000) + "s, re-render " + activeCtx.size + " keys");
+  for (const k of activeCtx) {
+    const c = ctxById.get(k);
+    if (c) renderAndPush(c, configFor(store, k), langByCtx.get(k));
+  }
+}, 5000);
 
 connect();
