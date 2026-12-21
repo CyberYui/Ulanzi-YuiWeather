@@ -52,12 +52,23 @@ ok(decode(svgPng(Object.assign({}, W, { temp: -12 }), cfg, "zh_CN")).includes("-
 
 // 3. 三语
 ok(condText(0, "zh_CN") === "晴" && condText(0, "en") === "Clear" && condText(0, "zh_HK") === "晴", "condText trilingual");
+ok(condText(0, "ja") === "晴れ" && condText(2, "ja") === "くもり" && condText(3, "ja") === "曇り", "condText ja");
+ok(condText(0, "ko") === "맑음" && condText(2, "ko") === "구름 많음" && condText(3, "ko") === "흐림", "condText ko");
+ok(condText(999, "ja") === strings("ja").unknown && condText(999, "ko") === strings("ko").unknown,
+   "unknown code falls back per language");
 ok(strings("en").nodata === "NO DATA" && strings("zh_HK").nodata === "無資料", "strings fallback table");
+ok(strings("ja").nodata === "データなし" && strings("ko").nodata === "데이터 없음", "strings ja/ko");
 const enSvg = decode(svgPng(Object.assign({}, W, { city: cityName(XN, "en"), cond: condText(2, "en") }), cfg, "en"));
 ok(enSvg.includes("Xining"), "en key face shows English city name");
 ok(!enSvg.includes("多云"), "en key face has no Chinese condition");
 const hkSvg = decode(svgPng(Object.assign({}, W, { city: cityName(XN, "zh_HK") }), cfg, "zh_HK"));
 ok(hkSvg.includes("西宁"), "zh_HK key face city name");
+// 走本地表取到的城市（toLocation）也必须能出英文，否则键面就是「Overcast · 西宁」
+const locW = Object.assign({}, W, { city: cityName(toLocation(XN), "en"), cond: condText(2, "en") });
+const locSvg = decode(svgPng(locW, cfg, "en"));
+ok(locSvg.includes("Xining") && !/[一-鿿]/.test(locSvg), "en key face has no CJK at all");
+const jaSvg = decode(svgPng(Object.assign({}, W, { city: cityName(toLocation(XN), "ja"), cond: condText(2, "ja") }), cfg, "ja"));
+ok(jaSvg.includes("Xining") && jaSvg.includes("くもり"), "ja key face: English city + Japanese condition");
 
 // 4. 单位与华氏
 ok(toUnitNum(0, "c") === 0 && toUnitNum(100, "c") === 100, "toUnit c");
@@ -75,13 +86,21 @@ ok(normalizeLang("zh-HK") === "zh_HK", "normalizeLang zh-HK");
 ok(normalizeLang("zh-TW") === "zh_HK", "normalizeLang zh-TW");
 ok(normalizeLang("en-US") === "en", "normalizeLang en-US");
 ok(normalizeLang("") === "zh_CN" && normalizeLang(undefined) === "zh_CN", "normalizeLang empty -> zh_CN");
-ok(normalizeLang("ja-JP") === "ja-jp", "normalizeLang unknown passthrough");
+ok(normalizeLang("ja-JP") === "ja" && normalizeLang("ja_JP") === "ja", "normalizeLang ja-JP -> ja");
+ok(normalizeLang("ko-KR") === "ko", "normalizeLang ko-KR -> ko");
+// 没收录的语言按英文走，不能退回中文（插件上架海外社区）
+ok(normalizeLang("fr-FR") === "en" && normalizeLang("de") === "en", "normalizeLang unknown -> en");
 
 // 7. 城市名与时间
 const hit = lookupCity("西宁");
 ok(hit && hit.name === "西宁" && hit.lat > 36 && hit.lat < 38, "lookupCity 西宁");
 ok(cityName(hit, "en") === "Xining", "cityName en");
 ok(cityName(hit, "zh_CN") === "西宁", "cityName zh_CN");
+// al 必须带出去，否则 cityName(loc, "en") 拿不到英文名，英文界面键面照样是「西宁」
+ok(Array.isArray(toLocation(hit).al) && toLocation(hit).al[0] === "Xining", "toLocation keeps al");
+ok(cityName(toLocation(hit), "en") === "Xining", "cityName(toLocation(..), en) is English");
+ok(cityName(toLocation(hit), "ja") === "Xining" && cityName(toLocation(hit), "ko") === "Xining",
+   "cityName ja/ko use the English alias");
 ok(toLocation(hit).name === "西宁" && toLocation(hit).admin === "青海" && Math.abs(toLocation(hit).lat - hit.lat) < 1e-9,
    "toLocation normalizes lookupCity result");
 ok(toLocation({ n: "西宁", a: "青海", lat: 36.6, lon: 101.7 }).name === "西宁"

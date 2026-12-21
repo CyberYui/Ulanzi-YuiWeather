@@ -11,14 +11,17 @@ let CITY = []
 const QUICK_BY_LANG = {
   zh_CN: ['北京', '上海', '广州', '深圳', '杭州', '成都', '武汉', '西安', '南京', '重庆', '天津', '苏州', '长沙'],
   zh_HK: ['香港', '台北', '东京', '首尔', '新加坡', '伦敦', '巴黎', '纽约', '悉尼', '洛杉矶', '多伦多', '曼谷', '迪拜'],
-  en: ['New York', 'London', 'Tokyo', 'Paris', 'Singapore', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Seoul', 'Hong Kong', 'Dubai']
+  en: ['New York', 'London', 'Tokyo', 'Paris', 'Singapore', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Seoul', 'Hong Kong', 'Dubai'],
+  // 日/韩界面没有对应的本地城市名数据，沿用英文写法（cityLabel 对非中文一律给英文名），
+  // 至少不会在日文界面摆一排简中小城。
+  ja: ['Tokyo', 'London', 'Paris', 'New York', 'Singapore', 'Seoul', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Hong Kong', 'Dubai'],
+  ko: ['Seoul', 'Tokyo', 'London', 'Paris', 'New York', 'Singapore', 'Sydney', 'Los Angeles', 'San Francisco', 'Berlin', 'Toronto', 'Hong Kong', 'Dubai']
 }
 function quickCities() { return QUICK_BY_LANG[LANG] || QUICK_BY_LANG.zh_CN }
 
 const L = (typeof Utils !== 'undefined' && Utils.getLanguage) ? Utils.getLanguage() : 'zh_CN'
 const LANG = normalizeLang(L)
-const EN = LANG === 'en'
-const S = EN ? {
+const S_EN = {
   title: 'Weather', city: 'City', unit: 'Unit', showCity: 'Show city on key', bg: 'Key background', refresh: 'Refresh interval',
   quick: 'Frequent', detail: 'Current weather', cond: 'Condition', temp: 'Temp', feels: 'Feels like',
   hi: 'High', lo: 'Low', hum: 'Humidity', place: 'Place', src: 'Source', wind: 'Wind', precip: 'Precip',
@@ -33,7 +36,8 @@ const S = EN ? {
   unitC: 'Celsius °C', unitF: 'Fahrenheit °F', waiting: 'waiting for data',
   showOn: 'Show (weather · city)', showOff: 'Hide (weather only)',
   refreshN: (n) => 'Every ' + n + ' min'
-} : LANG === 'zh_HK' ? {
+};
+const S_HK = {
   title: '天氣', city: '顯示城市', unit: '溫度單位', showCity: '在鍵面顯示城市', bg: '鍵面背景', refresh: '自動更新間隔',
   quick: '常用城市', detail: '目前天氣詳情', cond: '天氣', temp: '溫度', feels: '體感',
   hi: '最高', lo: '最低', hum: '濕度', place: '城市', src: '資料來源', wind: '風速', precip: '降水',
@@ -48,7 +52,8 @@ const S = EN ? {
   unitC: '攝氏 °C', unitF: '華氏 °F', waiting: '等待主服務資料',
   showOn: '顯示（天氣 · 城市）', showOff: '隱藏（只顯示天氣）',
   refreshN: (n) => '每 ' + n + ' 分鐘'
-} : {
+};
+const S_CN = {
   title: '天气', city: '显示城市', unit: '温度单位', showCity: '在键面显示城市名', bg: '键面背景', refresh: '自动刷新间隔',
   quick: '常用城市', detail: '当前天气详情', cond: '天气', temp: '温度', feels: '体感',
   hi: '最高', lo: '最低', hum: '湿度', place: '城市', src: '数据来源', wind: '风速', precip: '降水',
@@ -63,14 +68,49 @@ const S = EN ? {
   unitC: '摄氏度 °C', unitF: '华氏度 °F', waiting: '等待主服务数据',
   showOn: '显示（天气 · 城市）', showOff: '隐藏（只显示天气）',
   refreshN: (n) => '每 ' + n + ' 分钟'
-}
+};
+const S_JA = {
+  title: '天気', city: '都市', unit: '温度単位', showCity: 'キーに都市名を表示', bg: 'キー背景', refresh: '更新間隔',
+  quick: 'よく使う都市', detail: '現在の天気', cond: '天気', temp: '気温', feels: '体感温度',
+  hi: '最高', lo: '最低', hum: '湿度', place: '都市', src: 'データ提供', wind: '風速', precip: '降水',
+  updated: '更新時刻', offline: 'オフラインキャッシュ', live: 'Open-Meteo',
+  hintCity: '都市名を入力（中国語 / 英語 / ピンイン）。空欄なら既定の都市を使います。',
+  hintRefresh: 'データ提供: Open-Meteo — 無料、API キー不要。',
+  grpFrequent: 'よく使う', grpAll: 'すべての都市',
+  empty: '一致する項目がありません。任意の名前を入力して Enter を押すとオンラインで検索します。',
+  emptyBtn: 'この名前を使う',
+  saved: '保存しました',
+  bgAuto: '自動（天気に連動）', bgPlain: 'フラット（装飾なし）', bgOff: 'オフ（#14161a）',
+  unitC: '摂氏 °C', unitF: '華氏 °F', waiting: 'データ待ち',
+  showOn: '表示（天気 · 都市）', showOff: '非表示（天気のみ）',
+  refreshN: (n) => n + ' 分ごと'
+};
+const S_KO = {
+  title: '날씨', city: '도시', unit: '온도 단위', showCity: '키에 도시 표시', bg: '키 배경', refresh: '갱신 주기',
+  quick: '자주 쓰는 도시', detail: '현재 날씨', cond: '날씨', temp: '기온', feels: '체감 온도',
+  hi: '최고', lo: '최저', hum: '습도', place: '도시', src: '데이터 출처', wind: '풍속', precip: '강수',
+  updated: '업데이트', offline: '오프라인 캐시', live: 'Open-Meteo',
+  hintCity: '도시 이름을 입력하세요(중국어 / 영어 / 병음). 비우면 기본 도시를 사용합니다.',
+  hintRefresh: '데이터 출처: Open-Meteo — 무료, API 키 불필요.',
+  grpFrequent: '자주 쓰는', grpAll: '전체 도시',
+  empty: '일치하는 항목이 없습니다. 원하는 이름을 입력하고 Enter를 누르면 온라인으로 검색합니다.',
+  emptyBtn: '이 이름 사용',
+  saved: '저장됨',
+  bgAuto: '자동 (날씨에 따라)', bgPlain: '플랫 (장식 없음)', bgOff: '끄기 (#14161a)',
+  unitC: '섭씨 °C', unitF: '화씨 °F', waiting: '데이터 대기 중',
+  showOn: '표시 (날씨 · 도시)', showOff: '숨김 (날씨만)',
+  refreshN: (n) => n + '분마다'
+};
+// 没收录的语言按英文走，别退回中文
+const S = LANG === 'zh_CN' ? S_CN : LANG === 'zh_HK' ? S_HK : LANG === 'ja' ? S_JA : LANG === 'ko' ? S_KO : S_EN;
 
 function t(id, txt) { const el = document.querySelector('#' + id); if (el) el.textContent = txt }
 
 // 城市记录的主键是中文正式名（配置里也存这个），显示层再按界面语言换写法
 function cityLabel(rec) {
   if (!rec) return ''
-  if (LANG === 'en') return (rec.al && rec.al[0]) || rec.n
+  // 中文界面用中文正式名；其余（含日/韩）用英文名 —— 表里没有日文名/韩文名
+  if (LANG !== 'zh_CN' && LANG !== 'zh_HK' && rec.al && rec.al[0]) return rec.al[0]
   return rec.n
 }
 
@@ -101,8 +141,9 @@ function normalizeLang(raw) {
   if (s === 'zh' || s === 'zh-cn' || s === 'zh-hans' || s === 'zh-sg') return 'zh_CN'
   if (s === 'zh-hk' || s === 'zh-tw' || s === 'zh-hant' || s === 'zh-mo') return 'zh_HK'
   if (s.indexOf('zh') === 0) return 'zh_CN'
-  if (s === 'en' || s.indexOf('en') === 0) return 'en'
-  return s
+  const base = s.split('-')[0]
+  if (base === 'en' || base === 'ja' || base === 'ko') return base
+  return 'en'
 }
 
 function toUnit(c, unit) {
@@ -115,9 +156,10 @@ function hhmm(iso, tz) {
   try {
     const d = new Date(iso)
     if (isNaN(d.getTime())) return '--'
-    const locale = LANG === 'en' ? 'en-US' : (LANG === 'zh_HK' ? 'zh-HK' : 'zh-CN')
+    const locale = { en: 'en-US', ja: 'ja-JP', ko: 'ko-KR', zh_HK: 'zh-HK', zh_CN: 'zh-CN' }[LANG] || 'en-US'
+    const zone = tz || ((LANG === 'zh_CN' || LANG === 'zh_HK') ? 'Asia/Shanghai' : 'UTC')
     return d.toLocaleTimeString(locale, {
-      hour12: false, hour: '2-digit', minute: '2-digit', timeZone: tz || (LANG === 'en' ? 'UTC' : 'Asia/Shanghai')
+      hour12: false, hour: '2-digit', minute: '2-digit', timeZone: zone
     })
   } catch (e) { return '--' }
 }
@@ -373,7 +415,7 @@ $UD.onConnected(() => {
   form = document.querySelector('#property-inspector')
   CITY = (typeof window !== 'undefined' && Array.isArray(window.CITY_INDEX)) ? window.CITY_INDEX.slice() : []
   document.title = S.title
-  document.documentElement.lang = LANG === 'en' ? 'en' : (LANG === 'zh_HK' ? 'zh-Hant' : 'zh-CN')
+  document.documentElement.lang = { en: 'en', ja: 'ja', ko: 'ko', zh_HK: 'zh-Hant', zh_CN: 'zh-CN' }[LANG] || 'en'
   document.querySelector('.uspi-wrapper').classList.remove('hidden')
   t('lb-city', S.city); t('lb-unit', S.unit); t('lb-showcity', S.showCity)
   t('lb-bg', S.bg); t('lb-refresh', S.refresh); t('lb-detail', S.detail)

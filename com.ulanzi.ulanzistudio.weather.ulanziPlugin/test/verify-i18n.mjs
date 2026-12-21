@@ -11,18 +11,18 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL: " + msg); } };
 
-const LANGS = ["zh_CN", "zh_HK", "en"];
+const LANGS = ["zh_CN", "zh_HK", "en", "ja", "ko"];
 const WMO = [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
              71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99];
 
-// 1. strings() 三语键位必须完全一致
+// 1. strings() 各语言键位必须完全一致
 const base = Object.keys(strings("zh_CN")).sort().join(",");
 for (const l of LANGS) {
   ok(Object.keys(strings(l)).sort().join(",") === base,
      "strings() 键位在 " + l + " 与 zh_CN 不一致");
 }
 
-// 2. 天气码三语都要有短语，且不能是空串或没翻译的裸数字
+// 2. 天气码每种语言都要有短语，且不能是空串或没翻译的裸数字
 for (const l of LANGS) {
   for (const code of WMO) {
     const t = condText(code, l);
@@ -31,21 +31,24 @@ for (const l of LANGS) {
   }
 }
 
-// 3. 语言归一：Studio / 模拟器传进来的各种形态都要落到三语之一
+// 3. 语言归一：Studio / 模拟器传进来的各种形态都要落到收录的语言之一
 const CASES = [
   [undefined, "zh_CN"], ["", "zh_CN"], ["zh", "zh_CN"], ["zh_CN", "zh_CN"],
   ["zh-CN", "zh_CN"], ["zh-Hans", "zh_CN"], ["zh-SG", "zh_CN"],
   ["zh-HK", "zh_HK"], ["zh-TW", "zh_HK"], ["zh-Hant", "zh_HK"], ["zh-MO", "zh_HK"],
-  ["en", "en"], ["en-US", "en"], ["en_GB", "en"]
+  ["en", "en"], ["en-US", "en"], ["en_GB", "en"],
+  ["ja", "ja"], ["ja-JP", "ja"], ["ja_JP", "ja"],
+  ["ko", "ko"], ["ko-KR", "ko"], ["ko_KR", "ko"]
 ];
 for (const pair of CASES) {
   const raw = pair[0], want = pair[1];
   ok(normalizeLang(raw) === want,
      "normalizeLang(" + JSON.stringify(raw) + ") 期望 " + want + "，实际 " + normalizeLang(raw));
 }
-// 认不出的语言原样小写返回，由 strings() 兜底
-ok(normalizeLang("fr-FR") === "fr-fr", "未知语言应原样返回");
-ok(strings("fr-FR") === strings("zh_CN"), "未知语言未回退到 zh_CN");
+// 没收录的语言按英文走（插件上架海外社区，退回中文不合适）
+ok(normalizeLang("fr-FR") === "en", "未知语言应归一到 en");
+ok(normalizeLang("de") === "en" && normalizeLang("pt-BR") === "en", "未知语言应归一到 en");
+ok(strings("fr-FR") === strings("en"), "未知语言回退到 en 而不是中文");
 
 // 4. 城市表规模与检索（中文 / 拼音 / 英文别名）
 // 注：首字母缩写（heb、qhd）不走 lookupCity，由设置页的评分器兜底，这里不测。
@@ -69,43 +72,47 @@ for (const c of listCities()) {
 }
 ok(idxOk === cityCount(), "城市索引只覆盖了 " + idxOk + "/" + cityCount() + " 行，缺: " + badRows.slice(0, 5).join(","));
 
-// 5. 设置页的三份文案（zh_CN / zh_HK / en）键位必须一致，英文那份不能夹带中文
-//    设置页是普通脚本不好 import，这里按文件里的三块字面量静态比对
+// 5. 设置页的五份文案（zh_CN / zh_HK / en / ja / ko）键位必须一致，
+//    英文那份不能夹带中文，日文那份必须有假名，韩文那份必须有谚文
+//    设置页是普通脚本不好 import，这里按文件里的字面量静态比对
 const insp = fs.readFileSync(path.join(HERE, "..", "property-inspector", "weather", "inspector.js"), "utf8");
-const sStart = insp.indexOf("const S = ");
-const sEnd = insp.indexOf("\nfunction t(", sStart);
-ok(sStart >= 0 && sEnd > sStart, "inspector.js 里找不到 S 字典");
-const block = insp.slice(sStart, sEnd);
-const parts = block.split(/\n\} : /);
-ok(parts.length === 3, "S 字典不是三份（实际 " + parts.length + " 份）");
-if (parts.length === 3) {
-  const keySets = parts.map((p) => {
-    const ks = new Set();
-    for (const m of p.matchAll(/^\s{2}([A-Za-z][A-Za-z0-9_]*):/gm)) ks.add(m[1]);
-    return ks;
-  });
-  const labels = ["en", "zh_HK", "zh_CN"];
-  const baseKeys = Array.from(keySets[2]).sort().join(",");
-  for (let i = 0; i < 3; i++) {
-    const got = Array.from(keySets[i]).sort().join(",");
-    ok(got === baseKeys, "设置页 " + labels[i] + " 的键位与 zh_CN 不一致：缺 " +
-       Array.from(keySets[2]).filter((k) => !keySets[i].has(k)).join(",") + "，多 " +
-       Array.from(keySets[i]).filter((k) => !keySets[2].has(k)).join(","));
-  }
-  const cjk = parts[0].match(/[\u4e00-\u9fff]/g);
-  ok(!cjk, "设置页英文文案里夹带了中文：" + (cjk ? cjk.slice(0, 8).join("") : ""));
-  ok(keySets[0].has("title") && keySets[1].has("title") && keySets[2].has("title"), "设置页三份都缺 title");
+const dicts = {};
+let dm;
+const dre = /const (S_[A-Z_]+) = \{([\s\S]*?)\n\};/g;
+while ((dm = dre.exec(insp))) dicts[dm[1]] = dm[2];
+const DICT_NAMES = ["S_EN", "S_HK", "S_CN", "S_JA", "S_KO"];
+ok(DICT_NAMES.every((n) => dicts[n]), "S 字典缺份：" + DICT_NAMES.filter((n) => !dicts[n]).join(","));
+const keySet = (body) => {
+  const ks = new Set();
+  for (const mm of String(body).matchAll(/^\s{2}([A-Za-z][A-Za-z0-9_]*):/gm)) ks.add(mm[1]);
+  return ks;
+};
+const QUICK_KEYS = { zh_CN: 13, zh_HK: 13, en: 13, ja: 13, ko: 13 };
+const baseKeys = Array.from(keySet(dicts.S_CN)).sort().join(",");
+ok(baseKeys.length > 30, "S_CN 只解析出 " + baseKeys.split(",").length + " 个键，正则可能失配");
+for (const n of DICT_NAMES) {
+  const got = Array.from(keySet(dicts[n])).sort().join(",");
+  ok(got === baseKeys, "设置页 " + n + " 的键位与 S_CN 不一致：缺 " +
+     Array.from(keySet(dicts.S_CN)).filter((k) => !keySet(dicts[n]).has(k)).join(",") + "，多 " +
+     Array.from(keySet(dicts[n])).filter((k) => !keySet(dicts.S_CN).has(k)).join(","));
+}
+ok(!/[\u4e00-\u9fff]/.test(dicts.S_EN), "设置页英文文案里夹带了中文");
+ok(!/[\u3040-\u30ff]/.test(dicts.S_EN), "设置页英文文案里夹带了日文假名");
+ok(!/[\uac00-\ud7af]/.test(dicts.S_EN), "设置页英文文案里夹带了韩文");
+ok(/[\u3040-\u30ff]/.test(dicts.S_JA), "设置页日文文案里没有假名，可能没翻译");
+ok(/[\uac00-\ud7af]/.test(dicts.S_KO), "设置页韩文文案里没有谚文，可能没翻译");
+ok(keySet(dicts.S_JA).has("title") && keySet(dicts.S_KO).has("title"), "设置页日/韩缺 title");
 
-  // 常用城市 chips 必须都能在城市表里查到，否则点了没反应（静默丢 chip）
-  const qm = insp.match(/const QUICK_BY_LANG = (\{[\s\S]*?\n\})/);
-  ok(!!qm, "inspector.js 里找不到 QUICK_BY_LANG");
-  if (qm) {
-    const table = new Function("return " + qm[1])();
-    for (const [lang, names] of Object.entries(table)) {
-      ok(Array.isArray(names) && names.length === 13,
-         "QUICK_BY_LANG." + lang + " 不是 13 个（实际 " + ((names || []).length) + "）");
-      for (const n of names) ok(lookupCity(n) != null, "常用城市 " + lang + " 的「" + n + "」查不到记录");
-    }
+// 常用城市 chips 必须都能在城市表里查到，否则点了没反应（静默丢 chip）
+const qm = insp.match(/const QUICK_BY_LANG = (\{[\s\S]*?\n\})/);
+ok(!!qm, "inspector.js 里找不到 QUICK_BY_LANG");
+if (qm) {
+  const table = new Function("return " + qm[1])();
+  for (const lang of Object.keys(QUICK_KEYS)) ok(!!table[lang], "QUICK_BY_LANG 缺 " + lang);
+  for (const [lang, names] of Object.entries(table)) {
+    ok(Array.isArray(names) && names.length === QUICK_KEYS[lang],
+       "QUICK_BY_LANG." + lang + " 不是 " + QUICK_KEYS[lang] + " 个（实际 " + ((names || []).length) + "）");
+    for (const n of names) ok(lookupCity(n) != null, "常用城市 " + lang + " 的「" + n + "」查不到记录");
   }
 }
 

@@ -4,6 +4,8 @@
 //   ② 天气详情只推给本键的设置页，不再广播
 //   ③ 设置页上报的界面语言能切换键面城市名的写法（中文界面「北京」/ 英文界面「Beijing」）
 //   ④ 断线重连（模拟休眠唤醒）后，各键按自己的配置自动重画，不用手动点按键
+//   ⑤ 键面（state 里的 SVG）本身跟着界面语言走：英文界面必须是英文城市 + 英文天气，
+//      且之后点键（run）不会把键面退回中文 —— 回归「Overcast · 西宁」
 // 全程 YUI_WEATHER_OFFLINE=1 强制走缓存，不连网。
 // 运行：node test/protocol.mjs   （会先跑一次 build，确保测的是当前源码）
 import fs from "node:fs";
@@ -24,11 +26,15 @@ const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL: 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 测试会覆写 settings.json（运行期文件，已在 .gitignore 里），跑完还原
+const CACHE = path.join(ROOT, "cache.json");
 const backup = fs.existsSync(SETTINGS) ? fs.readFileSync(SETTINGS) : null;
+const cacheBackup = fs.existsSync(CACHE) ? fs.readFileSync(CACHE) : null;
 function restore() {
   try {
     if (backup === null) { if (fs.existsSync(SETTINGS)) fs.unlinkSync(SETTINGS); }
     else fs.writeFileSync(SETTINGS, backup);
+    if (cacheBackup === null) { if (fs.existsSync(CACHE)) fs.unlinkSync(CACHE); }
+    else fs.writeFileSync(CACHE, cacheBackup);
   } catch (e) { console.log("warn: 还原 settings.json 失败: " + e.message); }
 }
 
@@ -36,6 +42,13 @@ execFileSync(process.execPath, [path.join(ROOT, "build.mjs")], { cwd: ROOT, stdi
 
 // 旧扁平格式：用来验证升级后新键仍能继承全局值
 fs.writeFileSync(SETTINGS, JSON.stringify({ city: "上海", unit: "f", refreshMin: 30, showCity: true, bgMode: "auto" }, null, 2));
+// 离线模式下 renderAndPush 只用 cache.json；没有它键面就只剩「NO DATA」，
+// 断言不到城市名与天气短语。
+fs.writeFileSync(CACHE, JSON.stringify({
+  temp: 6, feels: 3, hum: 41, wind: 5, precip: 0, code: 2, hi: 10, lo: -3,
+  cond: "Partly cloudy", city: "Beijing", isDay: true, tz: "Asia/Shanghai",
+  at: new Date().toISOString(), offline: false
+}, null, 2));
 
 const inbox = [];
 let sock = null;
@@ -151,6 +164,56 @@ try {
   // 再切回中文：确认不是「切一次就锁死」
   const zh2 = await detailCity("U1", "K1", "A1", "zh_CN", "K1 detail zh_CN again");
   ok(zh2 === "北京", "再切回中文后 K1 的城市名不是「北京」: " + zh2);
+
+  // 9. 键面语言（Bug：英文界面键面是「Overcast · 西宁」，一半英文一半中文；
+  //    而且只有被选中的那个键会换，其余键还是中文）
+  //    两个来源必须同时正确：cond 走 condText(code, lang)，city 走 cityName(loc, lang)，
+  //    而 loc 由 cities.mjs 的 toLocation() 给出 —— 它以前把 al 丢掉了。
+  const decodeSvg = (m, key) => {
+    const st = m.param.statelist.find((x) => x.key === key);
+    return Buffer.from(String(st.data).split(",").pop(), "base64").toString("utf8");
+  };
+  async function faceSvg(uuid, key, actionid, label) {
+    const from = inbox.length;
+    send({ cmd: "run", uuid, key, actionid });
+    await waitFor(() => inbox.slice(from).some((m) => m.cmd === "state" && m.param && m.param.statelist && m.param.statelist.some((x) => x.key === key)), 5000, label);
+    return decodeSvg(inbox.slice(from).reverse().find((m) => m.cmd === "state"), key);
+  }
+  // 不点键，直接读这个键最近一次画出来的键面
+  const lastFace = (key) => {
+    const m = inbox.slice().reverse().find((x) => x.cmd === "state" && x.param && x.param.statelist && x.param.statelist.some((s) => s.key === key));
+    return m ? decodeSvg(m, key) : "";
+  };
+  const CJK = /[\u4e00-\u9fff]/;
+
+  await faceSvg("U1", "K1", "A1", "K1 base face");
+  await faceSvg("U2", "K2", "A2", "K2 base face");
+  ok(CJK.test(lastFace("K1")), "中文界面下 K1 键面没有中文: " + lastFace("K1").slice(0, 160));
+
+  // 只从 K1 的设置页上报 en —— K2 必须自动跟着换，不用去点它
+  send({ cmd: "sendToPlugin", uuid: "U1", key: "K1", actionid: "A1", payload: { action: "weatherDetail", lang: "en" } });
+  await sleep(900);
+  const en1 = lastFace("K1"), en2 = lastFace("K2");
+  ok(en1.includes("Beijing") && en1.includes("Partly cloudy") && !CJK.test(en1), "K1 英文键面不对: " + en1.slice(0, 200));
+  ok(en2.includes("Berlin") && !CJK.test(en2), "K2 没有跟着换成英文: " + en2.slice(0, 200));
+
+  // 日文：从 K2 上报，K1 也要跟着换；天气必须是日文
+  send({ cmd: "sendToPlugin", uuid: "U2", key: "K2", actionid: "A2", payload: { action: "weatherDetail", lang: "ja" } });
+  await sleep(900);
+  const ja1 = lastFace("K1"), ja2 = lastFace("K2");
+  ok(ja1.includes("くもり") && !CJK.test(ja1), "K1 日文键面天气不是日文: " + ja1.slice(0, 200));
+  ok(ja2.includes("くもり") && !CJK.test(ja2), "K2 日文键面天气不是日文: " + ja2.slice(0, 200));
+
+  // 切回中文：必须真的回到中文（不是「切一次就锁死」）
+  send({ cmd: "sendToPlugin", uuid: "U1", key: "K1", actionid: "A1", payload: { action: "weatherDetail", lang: "zh_CN" } });
+  await sleep(900);
+  const back1 = lastFace("K1"), back2 = lastFace("K2");
+  ok(back1.includes("北京") && back1.includes("多云"), "切回中文后 K1 键面没回到中文: " + back1.slice(0, 200));
+  ok(back2.includes("柏林") && back2.includes("多云"), "切回中文后 K2 键面没回到中文: " + back2.slice(0, 200));
+
+  // 插件进程不能因为异步错误死掉
+  ok(child.exitCode === null, "插件进程已退出（exitCode=" + child.exitCode + "），异步错误没兜住");
+  ok(!logs.join("").includes("unhandledRejection"), "日志里出现 unhandledRejection");
 
   // 8. 断线重连（休眠唤醒/网络抖动）：各键应按自己的配置自动重画，不用手动点按键
   const statesBefore = inbox.filter((m) => m.cmd === "state").length;

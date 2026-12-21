@@ -375,10 +375,14 @@ export function lookupCity(name) {
 // 两种都收；name 缺失时回落到空串，调用方不必再猜字段名。
 export function toLocation(hit) {
   if (!hit) return null;
+  // al 必须带出去：cityName() 靠它给非中文界面换英文名。
+  // 以前这里只挑 lat/lon/name/admin，英文界面里每个城市都退回中文正式名。
   return {
     lat: hit.lat,
     lon: hit.lon,
     name: hit.name || hit.n || "",
+    n: hit.n || hit.name || "",
+    al: hit.al,
     admin: hit.admin || hit.a || ""
   };
 }
